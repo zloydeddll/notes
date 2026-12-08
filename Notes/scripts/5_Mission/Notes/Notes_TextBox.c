@@ -7,6 +7,7 @@ class Notes_TextBox
 	protected EditBoxWidget m_Input;
 	protected MultilineTextWidget m_Lines;
 	protected int m_MaxChars = 500;
+	protected int m_MaxLines;        // lines that fit the sheet; 0 = no limit
 
 	protected int m_Caret = -1;
 	protected string m_LastText = "#";
@@ -39,6 +40,37 @@ class Notes_TextBox
 			m_Input.SetText(text);
 	}
 
+	// how many lines fit the sheet; typing that would add a line below it is refused
+	void SetMaxLines(int lines)
+	{
+		m_MaxLines = lines;
+	}
+
+	protected bool TooTall(string text, int chars)
+	{
+		if (m_MaxLines <= 0 || chars <= 2)
+			return false;
+		array<string> lines = new array<string>();
+		array<int> starts = new array<int>();
+		WrapInto(text, chars, lines, starts);
+		return lines.Count() > m_MaxLines;
+	}
+
+	// real height of one line of the shown text in screen pixels (0 = not known yet)
+	float LineHeight()
+	{
+		if (!m_Lines || m_Shown == "#" || m_Shown == "")
+			return 0;
+		array<string> parts = new array<string>();
+		m_Shown.Split("\n", parts);
+		int count = parts.Count();
+		if (count < 2)
+			return 0;
+		int sx, sy;
+		m_Lines.GetTextSize(sx, sy);
+		return sy / count;
+	}
+
 	// Enter: a line break at the cursor (the engine's one-line box cannot do it itself)
 	void InsertNewline()
 	{
@@ -50,6 +82,8 @@ class Notes_TextBox
 			return;
 		int c = Math.Clamp(m_Caret, 0, len);
 		text = text.SubstringUtf8(0, c) + "\n" + text.SubstringUtf8(c, len - c);
+		if (TooTall(text, m_ShownChars))
+			return;   // the sheet is full
 		m_Input.SetText(text);
 		m_LastText = text;
 		m_Caret = c + 1;
@@ -89,6 +123,7 @@ class Notes_TextBox
 			m_Input.SetText(text);
 		}
 		m_WasFocused = focused;
+		int caretBefore = m_Caret;
 		if (focused)
 		{
 			if (m_LastText != "#" && text != m_LastText)
@@ -108,6 +143,13 @@ class Notes_TextBox
 					text = text.SubstringUtf8(0, m_Caret) + text.SubstringUtf8(m_Caret + 1, len - m_Caret - 1);
 					m_Input.SetText(text);
 				}
+			}
+			// a letter that would go below the sheet is taken back (deleting is always allowed)
+			if (m_LastText != "#" && text.LengthUtf8() > m_LastText.LengthUtf8() && TooTall(text, chars))
+			{
+				text = m_LastText;
+				m_Input.SetText(text);
+				m_Caret = caretBefore;
 			}
 			len = text.LengthUtf8();
 			m_Caret = Math.Clamp(m_Caret, 0, len);

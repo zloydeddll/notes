@@ -189,7 +189,7 @@ class Notes_Menu extends UIScriptedMenu
 			m_Sign.Show(true);
 			m_ToKPK.Show(false);
 			m_Input.Show(true);
-			m_Counter.Show(true);
+			m_Counter.Show(false);   // Maks: no letter counter
 			m_SigName.Show(false);
 			m_TitleTextBox.Reset(m_PendingTitle, Notes_Sign.TITLE_CHARS);
 			m_TextBox.Reset(m_PendingText, m_MaxChars);
@@ -313,14 +313,35 @@ class Notes_Menu extends UIScriptedMenu
 			return;
 		m_SyncTime = 0;
 		Widget focused = GetFocus();
+		m_TextBox.SetMaxLines(BoxLines(m_Box));
 		m_TextBox.Sync(BoxChars(m_Box), focused == m_Input);
 		m_TitleTextBox.Sync(BoxChars(m_TitleBox), focused == m_TitleInput);
-		int count = m_TextBox.Length();
-		if (count != m_LastCount)
+	}
+
+	// lines that fit the writing box: its height over the line height. The real line height is taken
+	// from the shown text once it has two lines; until then ~1.35 of the 17 px letters (a little more
+	// than measured, so the last line is never cut by the sheet's bottom edge)
+	protected int BoxLines(Widget box)
+	{
+		if (!box)
+			return 0;
+		float bw, bh;
+		box.GetScreenSize(bw, bh);
+		if (bh <= 4)
+			return 0;
+		float lineH = m_TextBox.LineHeight();
+		if (lineH < 8 || lineH > 100)
 		{
-			m_LastCount = count;
-			m_Counter.SetText(count.ToString() + " / " + m_MaxChars.ToString());
+			int sw, sh;
+			GetScreenSize(sw, sh);
+			if (sh <= 0)
+				sh = 1080;
+			lineH = 23.0 * sh / 1080.0;
 		}
+		int lines = bh / lineH;
+		if (lines < 1)
+			lines = 1;
+		return lines;
 	}
 
 	// read mode: the text broken into lines that fit the sheet; long words are cut too (the text widget
