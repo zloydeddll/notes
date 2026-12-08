@@ -198,6 +198,16 @@ class Notes_Server
 		// the surface's own normal from the server's rays (the client's is only a hint)
 		bool measured;
 		normal = Notes_Aim.SurfaceNormal(player, head, hitPos, measured);
+		vector rawNormal = normal;
+		string how;
+		normal = Notes_Aim.SnapNormal(hitObject, hitPos, normal, how);
+		string onWhat = "terrain";
+		if (hitObject)
+		{
+			vector objOri = hitObject.GetOrientation();
+			onWhat = hitObject.GetType() + " yaw " + objOri[0].ToString();
+		}
+		Print(string.Format("[Notes] pin: on %1, raw normal %2 -> %3 (%4)", onWhat, rawNormal, normal, how));
 		if (normal[1] < -0.7)
 		{
 			TellPlayer(player, "К потолку записку не прикрепить.");

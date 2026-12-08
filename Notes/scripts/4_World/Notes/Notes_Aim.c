@@ -45,7 +45,7 @@ class Notes_Aim
 
 	// first surface on the ray that is not the player and not something the player carries (the sheet
 	// in hands sits right in front of the camera and stopped every ray before)
-	static bool SurfaceRay(PlayerBase player, vector from, vector to, out vector hitPos, out vector hitNormal, out Object hitObject)
+	static bool SurfaceRay(PlayerBase player, vector from, vector to, out vector hitPos, out vector hitNormal, out Object hitObject, bool skipItems = false)
 	{
 		vector dir = to - from;
 		dir.Normalize();
@@ -53,7 +53,7 @@ class Notes_Aim
 		int hitComp;
 		set<Object> hits = new set<Object>();
 		EntityAI entity;
-		for (int attempt = 0; attempt < 4; attempt++)
+		for (int attempt = 0; attempt < 6; attempt++)
 		{
 			hits.Clear();
 			if (!DayZPhysics.RaycastRV(begin, to, hitPos, hitNormal, hitComp, hits, null, player, true, false, ObjIntersectView, 0.0))
@@ -62,7 +62,10 @@ class Notes_Aim
 			if (hits.Count() > 0)
 				hitObject = hits.Get(0);
 			entity = EntityAI.Cast(hitObject);
-			if (!entity || entity.GetHierarchyRootPlayer() != player)
+			bool skip = entity && entity.GetHierarchyRootPlayer() == player;
+			if (skipItems && ItemBase.Cast(hitObject))
+				skip = true;   // other notes on the same wall must not bend the measured surface
+			if (!skip)
 				return true;
 			begin = hitPos + dir * 0.05;
 		}
@@ -77,7 +80,7 @@ class Notes_Aim
 		return player.GetPosition() + Vector(0, 1.6, 0);
 	}
 
-	// The surface normal at a spot, from four rays parallel to the look ray, shifted 4 cm left / right /
+	// The surface normal at a spot, from four rays parallel to the look ray, shifted 10 cm left / right /
 	// up / down. The hit points span the surface: left-right gives a line along it, up-down another,
 	// their cross product is the normal. RaycastRV's own "normal" is the ray direction, and the old
 	// fallback "towards the eye" is what turned the note to face the player.
@@ -95,8 +98,8 @@ class Notes_Aim
 		vector across = side * dir;
 		across.Normalize();
 
-		vector sideStep = side * 0.04;
-		vector upStep = across * 0.04;
+		vector sideStep = side * 0.1;
+		vector upStep = across * 0.1;
 		vector sideBack = sideStep * -1;
 		vector upBack = upStep * -1;
 		vector pL;
@@ -113,7 +116,7 @@ class Notes_Aim
 			return FallbackNormal(eye, spot);
 
 		// every point must lie near the aimed spot, or a ray slipped past an edge
-		float far = 0.25;
+		float far = 0.5;
 		if (vector.Distance(pL, spot) > far || vector.Distance(pR, spot) > far || vector.Distance(pU, spot) > far || vector.Distance(pD, spot) > far)
 			return FallbackNormal(eye, spot);
 
@@ -129,7 +132,57 @@ class Notes_Aim
 	{
 		vector n;
 		Object o;
-		return SurfaceRay(player, eye + offset, eye + offset + dir * (len + 0.3), hit, n, o);
+		return SurfaceRay(player, eye + offset, eye + offset + dir * (len + 0.3), hit, n, o, true);
+	}
+
+	// The rays alone are noisy (Maks's log: one flat wall gave normals 30-45 degrees apart), so known
+	// shapes win over the measurement:
+	// - a tree: the trunk is round, the note faces away from the trunk's axis;
+	// - a building / wall / fence: its walls follow the object's own axes, the measured yaw is snapped
+	//   to the nearest of the object's four sides;
+	// - terrain, rocks: the measurement stays (on the ground the note lies down anyway).
+	// Steep surfaces come out exactly horizontal, so the note stands upright.
+	static vector SnapNormal(Object hitObject, vector spot, vector normal, out string how)
+	{
+		how = "measured";
+		if (!hitObject || hitObject.IsRock() || normal[1] > 0.7 || normal[1] < -0.7)
+			return normal;
+		vector flat;
+		if (hitObject.IsTree() || hitObject.IsWoodBase())
+		{
+			flat = spot - hitObject.GetPosition();
+			flat[1] = 0;
+			if (flat.Length() > 0.001)
+			{
+				flat.Normalize();
+				how = "tree";
+				return flat;
+			}
+			return normal;
+		}
+		flat = normal;
+		flat[1] = 0;
+		if (flat.Length() < 0.001)
+			return normal;
+		float yaw = flat.VectorToAngles()[0];
+		vector objAngles = hitObject.GetOrientation();
+		float objYaw = objAngles[0];
+		float rel = yaw - objYaw;
+		float sideYaw = Math.Round(rel / 90.0) * 90.0;
+		float diff = rel - sideYaw;
+		if (diff > 20 || diff < -20)
+		{
+			// a slanted wall: keep the measured direction, only made horizontal
+			flat.Normalize();
+			how = "measured, levelled";
+			return flat;
+		}
+		vector snapAngles = Vector(objYaw + sideYaw, 0, 0);
+		vector snapped = snapAngles.AnglesToVector();
+		snapped[1] = 0;
+		snapped.Normalize();
+		how = "object sides";
+		return snapped;
 	}
 
 	// unknown surface: treat it as an upright wall facing the player (horizontal, never tilted)
