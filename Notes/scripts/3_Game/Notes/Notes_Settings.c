@@ -20,11 +20,11 @@ class Notes_Settings
 	static Notes_Settings Get()
 	{
 		if (!s_Instance)
-			s_Instance = Load();
+			s_Instance = LoadFromFile();
 		return s_Instance;
 	}
 
-	static Notes_Settings Load()
+	static Notes_Settings LoadFromFile()
 	{
 		Notes_Settings settings = new Notes_Settings();
 		if (!FileExist(DIR))

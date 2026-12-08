@@ -123,7 +123,7 @@ class ActionNotesPin : ActionSingleUseBase
 		vector pos;
 		vector normal;
 		if (Notes_Aim.Find(action_data.m_Player, pos, normal, true))
-			Notes_Net.Send(action_data.m_MainItem, Notes_A.PIN, Notes_Aim.Pack(pos, normal));
+			Notes_Net.Send(action_data.m_MainItem, Notes_A.PIN, Notes_Aim.PackSpot(pos, normal));
 	}
 };
 

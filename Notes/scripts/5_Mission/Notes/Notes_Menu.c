@@ -33,7 +33,7 @@ class Notes_Menu extends UIScriptedMenu
 		s_Instance.m_MaxChars = maxChars;
 		s_Instance.m_Pending = text;
 		if (s_Instance.layoutRoot && s_Instance.IsVisibleMenu())
-			s_Instance.Fill();
+			s_Instance.FillSheet();
 		else
 			GetGame().GetUIManager().ShowScriptedMenu(s_Instance, null);
 	}
@@ -91,7 +91,7 @@ class Notes_Menu extends UIScriptedMenu
 	}
 
 	// puts the pending text into the window for the current mode
-	protected void Fill()
+	protected void FillSheet()
 	{
 		if (!layoutRoot)
 			return;
@@ -131,7 +131,7 @@ class Notes_Menu extends UIScriptedMenu
 		super.OnShow();
 		if (layoutRoot)
 			layoutRoot.Show(true);
-		Fill();
+		FillSheet();
 		GetGame().GetMission().AddActiveInputExcludes({"menu"});
 		GetGame().GetInput().ChangeGameFocus(1);
 		GetGame().GetUIManager().ShowUICursor(true);

@@ -35,16 +35,16 @@ class Notes_Aim
 		set<Object> hits = new set<Object>();
 		if (!DayZPhysics.RaycastRV(cam, rayEnd, hitPos, hitNormal, hitComp, hits, null, player, true, false, ObjIntersectView, 0.0))
 			return false;
-		if (vector.Distance(Head(player), hitPos) > REACH)
+		if (vector.Distance(NotesHeadPos(player), hitPos) > REACH)
 			return false;
-		if (hits.Count() > 0 && !CanHold(hits.Get(0)))
+		if (hits.Count() > 0 && !CanHoldNote(hits.Get(0)))
 			return false;
 		pos = hitPos;
-		normal = FacePlayer(hitNormal, Head(player) - hitPos);
+		normal = FaceTowards(hitNormal, NotesHeadPos(player) - hitPos);
 		return true;
 	}
 
-	static vector Head(PlayerBase player)
+	static vector NotesHeadPos(PlayerBase player)
 	{
 		int bone = player.GetBoneIndexByName("Head");
 		if (bone >= 0)
@@ -53,7 +53,7 @@ class Notes_Aim
 	}
 
 	// what a note can be pinned to: the ground and anything that does not move or walk away
-	static bool CanHold(Object o)
+	static bool CanHoldNote(Object o)
 	{
 		if (!o)
 			return true;
@@ -65,7 +65,7 @@ class Notes_Aim
 	}
 
 	// a unit normal pointing to the player's side of the surface
-	static vector FacePlayer(vector normal, vector toPlayer)
+	static vector FaceTowards(vector normal, vector toPlayer)
 	{
 		if (normal.Length() < 0.01)
 			normal = toPlayer;
@@ -75,12 +75,12 @@ class Notes_Aim
 		return normal;
 	}
 
-	static string Pack(vector pos, vector normal)
+	static string PackSpot(vector pos, vector normal)
 	{
 		return string.Format("%1 %2 %3 %4 %5 %6", pos[0], pos[1], pos[2], normal[0], normal[1], normal[2]);
 	}
 
-	static bool Unpack(string text, out vector pos, out vector normal)
+	static bool UnpackSpot(string text, out vector pos, out vector normal)
 	{
 		array<string> parts = new array<string>();
 		text.Split(" ", parts);

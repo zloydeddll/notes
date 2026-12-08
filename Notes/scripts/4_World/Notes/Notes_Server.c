@@ -52,14 +52,14 @@ class Notes_Server
 
 		if (action == Notes_A.GET_READ)
 		{
-			if (CanReach(player, target))
+			if (CanReachNote(player, target))
 				Notes_Net.Send(target, Notes_A.SHOW_READ, target.Notes_GetText(), sender);
 			return;
 		}
 
 		if (action == Notes_A.TO_KPK)
 		{
-			if (CanReach(player, target))
+			if (CanReachNote(player, target))
 				CopyToKPK(player, target.Notes_GetText());
 			return;
 		}
@@ -76,16 +76,16 @@ class Notes_Server
 
 		if (action == Notes_A.SAVE)
 		{
-			paper.Notes_SetText(Clean(text));
+			paper.Notes_SetText(CleanText(text));
 			return;
 		}
 
 		if (action == Notes_A.PIN)
-			Pin(player, paper, text);
+			PinNote(player, paper, text);
 	}
 
 	// the sheet is in the player's own hands / inventory, or the note on a tree is within reach
-	protected bool CanReach(PlayerBase player, Notes_Base target)
+	protected bool CanReachNote(PlayerBase player, Notes_Base target)
 	{
 		if (Notes_PinnedNote.Cast(target))
 			return vector.Distance(player.GetPosition(), target.GetPosition()) < 4;
@@ -93,7 +93,7 @@ class Notes_Server
 	}
 
 	// trims spaces, cuts to the letter limit
-	protected string Clean(string text)
+	protected string CleanText(string text)
 	{
 		text = text.Trim();
 		if (text.LengthUtf8() > m_Settings.MaxChars)
@@ -105,16 +105,16 @@ class Notes_Server
 
 	// spot = what the client saw ("x y z nx ny nz"). The server casts its own ray from the head to it:
 	// too far, through a wall, or onto a car / a player / a loose item is refused.
-	void Pin(PlayerBase player, Notes_Paper paper, string spot)
+	void PinNote(PlayerBase player, Notes_Paper paper, string spot)
 	{
 		if (!player || !paper || player.GetItemInHands() != paper || !paper.Notes_HasText())
 			return;
 		vector aim;
 		vector normal;
-		if (!Notes_Aim.Unpack(spot, aim, normal))
+		if (!Notes_Aim.UnpackSpot(spot, aim, normal))
 			return;
 
-		vector head = Notes_Aim.Head(player);
+		vector head = Notes_Aim.NotesHeadPos(player);
 		float dist = vector.Distance(head, aim);
 		if (dist > Notes_Aim.REACH + 0.3 || dist < 0.05)
 			return;
@@ -128,27 +128,27 @@ class Notes_Server
 		set<Object> hits = new set<Object>();
 		if (!DayZPhysics.RaycastRV(head, aim + dir * 0.3, hitPos, hitNormal, hitComp, hits, null, player, true, false, ObjIntersectView, 0.0))
 		{
-			Tell(player, "Здесь не к чему прикрепить записку.");
+			TellPlayer(player, "Здесь не к чему прикрепить записку.");
 			return;
 		}
 		// something stands between the head and the spot (a wall seen from the 3rd person camera)
 		if (vector.Distance(hitPos, aim) > 0.25)
 		{
-			Tell(player, "Не дотянуться: мешает препятствие.");
+			TellPlayer(player, "Не дотянуться: мешает препятствие.");
 			return;
 		}
-		if (hits.Count() > 0 && !Notes_Aim.CanHold(hits.Get(0)))
+		if (hits.Count() > 0 && !Notes_Aim.CanHoldNote(hits.Get(0)))
 		{
-			Tell(player, "Сюда записку не прикрепить.");
+			TellPlayer(player, "Сюда записку не прикрепить.");
 			return;
 		}
 
-		normal = Notes_Aim.FacePlayer(normal, head - hitPos);
+		normal = Notes_Aim.FaceTowards(normal, head - hitPos);
 		vector pos = hitPos + normal * m_Settings.PinSurfaceOffset;
 
 		if (m_Settings.MinSpacing > 0 && NoteNear(pos, m_Settings.MinSpacing))
 		{
-			Tell(player, "Здесь уже висит записка. Прикрепите свою чуть в стороне.");
+			TellPlayer(player, "Здесь уже висит записка. Прикрепите свою чуть в стороне.");
 			return;
 		}
 
@@ -159,7 +159,7 @@ class Notes_Server
 			return;
 		}
 		note.SetPosition(pos);
-		note.SetOrientation(Orientation(normal, player));
+		note.SetOrientation(PinOrientation(normal, player));
 		note.Notes_SetText(paper.Notes_GetText());
 		if (m_Settings.LifetimeDays > 0)
 			note.SetLifetime(m_Settings.LifetimeDays * 86400);
@@ -168,7 +168,7 @@ class Notes_Server
 
 	// the sheet lies flat in the model: on a wall it faces out along the normal (stood up by PinPitch),
 	// on the ground / a ceiling it lies flat with its top away from the player
-	protected vector Orientation(vector normal, PlayerBase player)
+	protected vector PinOrientation(vector normal, PlayerBase player)
 	{
 		vector angles = normal.VectorToAngles();
 		float yaw = angles[0];
@@ -231,14 +231,14 @@ class Notes_Server
 			return;
 		if (!HasFullKPK(player))
 		{
-			Tell(player, "Нужен КПК с заметками (не «Вестник»).");
+			TellPlayer(player, "Нужен КПК с заметками (не «Вестник»).");
 			return;
 		}
 		string steamId = player.GetIdentity().GetPlainId();
 		KPK_Account acc = kpk.GetAccount(steamId);
 		if (!acc)
 		{
-			Tell(player, "Сначала зарегистрируйтесь в КПК.");
+			TellPlayer(player, "Сначала зарегистрируйтесь в КПК.");
 			return;
 		}
 		string body = KPK_Util.Clean(text, kpk.m_Settings.NoteMaxLength, false);
@@ -246,13 +246,13 @@ class Notes_Server
 		{
 			if (old.Text == body)
 			{
-				Tell(player, "Эта записка уже есть в КПК.");
+				TellPlayer(player, "Эта записка уже есть в КПК.");
 				return;
 			}
 		}
 		if (acc.Notes.Count() >= kpk.m_Settings.MaxNotes)
 		{
-			Tell(player, "Память КПК заполнена: удалите старые заметки.");
+			TellPlayer(player, "Память КПК заполнена: удалите старые заметки.");
 			return;
 		}
 		KPK_Note note = new KPK_Note();
@@ -262,7 +262,7 @@ class Notes_Server
 		note.Date = KPK_Util.Now();
 		acc.Notes.Insert(note);
 		kpk.MarkDirty(steamId);
-		Tell(player, "Записка перенесена в КПК, вкладка «Заметки».");
+		TellPlayer(player, "Записка перенесена в КПК, вкладка «Заметки».");
 #endif
 	}
 
@@ -292,7 +292,7 @@ class Notes_Server
 		return "Записка: " + first;
 	}
 
-	protected void Tell(PlayerBase player, string text)
+	protected void TellPlayer(PlayerBase player, string text)
 	{
 		NotificationSystem.SendNotificationToPlayerExtended(player, 4, "Записка", text, "");
 	}
