@@ -14,26 +14,26 @@ class Notes_Aim
 		if (fresh || now - s_CheckedAt > 100)
 		{
 			s_CheckedAt = now;
-			s_Found = Cast(player, s_Pos, s_Normal);
+			s_Found = CastRay(player, s_Pos, s_Normal);
 		}
 		pos = s_Pos;
 		normal = s_Normal;
 		return s_Found;
 	}
 
-	protected static bool Cast(PlayerBase player, out vector pos, out vector normal)
+	protected static bool CastRay(PlayerBase player, out vector pos, out vector normal)
 	{
 		if (!player)
 			return false;
 		vector cam = GetGame().GetCurrentCameraPosition();
 		vector dir = GetGame().GetCurrentCameraDirection();
 		// the 3rd person camera sits behind the player: the ray is long, the reach is counted from the head
-		vector end = cam + dir * (REACH + 4);
+		vector rayEnd = cam + dir * (REACH + 4);
 		vector hitPos;
 		vector hitNormal;
 		int hitComp;
 		set<Object> hits = new set<Object>();
-		if (!DayZPhysics.RaycastRV(cam, end, hitPos, hitNormal, hitComp, hits, null, player, true, false, ObjIntersectView, 0.0))
+		if (!DayZPhysics.RaycastRV(cam, rayEnd, hitPos, hitNormal, hitComp, hits, null, player, true, false, ObjIntersectView, 0.0))
 			return false;
 		if (vector.Distance(Head(player), hitPos) > REACH)
 			return false;
