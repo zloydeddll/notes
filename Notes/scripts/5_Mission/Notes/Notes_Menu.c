@@ -318,9 +318,8 @@ class Notes_Menu extends UIScriptedMenu
 		m_TitleTextBox.Sync(BoxChars(m_TitleBox), focused == m_TitleInput);
 	}
 
-	// lines that fit the writing box: its height over the line height. The real line height is taken
-	// from the shown text once it has two lines; until then ~1.35 of the 17 px letters (a little more
-	// than measured, so the last line is never cut by the sheet's bottom edge)
+	// lines that fit the writing box: its height over the line height. Maks's 1080p screenshot shows the
+	// 17 px text a line every 17 px (the measured text size reported more and stopped at 2/3 of the sheet)
 	protected int BoxLines(Widget box)
 	{
 		if (!box)
@@ -329,15 +328,11 @@ class Notes_Menu extends UIScriptedMenu
 		box.GetScreenSize(bw, bh);
 		if (bh <= 4)
 			return 0;
-		float lineH = m_TextBox.LineHeight();
-		if (lineH < 8 || lineH > 100)
-		{
-			int sw, sh;
-			GetScreenSize(sw, sh);
-			if (sh <= 0)
-				sh = 1080;
-			lineH = 23.0 * sh / 1080.0;
-		}
+		int sw, sh;
+		GetScreenSize(sw, sh);
+		if (sh <= 0)
+			sh = 1080;
+		float lineH = 17.2 * sh / 1080.0;
 		int lines = bh / lineH;
 		if (lines < 1)
 			lines = 1;

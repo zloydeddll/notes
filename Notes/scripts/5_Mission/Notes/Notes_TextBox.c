@@ -56,21 +56,6 @@ class Notes_TextBox
 		return lines.Count() > m_MaxLines;
 	}
 
-	// real height of one line of the shown text in screen pixels (0 = not known yet)
-	float LineHeight()
-	{
-		if (!m_Lines || m_Shown == "#" || m_Shown == "")
-			return 0;
-		array<string> parts = new array<string>();
-		m_Shown.Split("\n", parts);
-		int count = parts.Count();
-		if (count < 2)
-			return 0;
-		int sx, sy;
-		m_Lines.GetTextSize(sx, sy);
-		return sy / count;
-	}
-
 	// Enter: a line break at the cursor (the engine's one-line box cannot do it itself)
 	void InsertNewline()
 	{
