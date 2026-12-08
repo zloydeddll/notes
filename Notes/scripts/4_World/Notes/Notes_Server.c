@@ -195,7 +195,8 @@ class Notes_Server
 			return;
 		}
 
-		normal = Notes_Aim.FaceTowards(normal, head - hitPos);
+		// lie flat on the surface: its normal from the server's own rays (the client's is only a hint)
+		normal = Notes_Aim.SurfaceNormal(player, head, hitPos);
 		vector pos = hitPos + normal * m_Settings.PinSurfaceOffset;
 
 		if (m_Settings.MinSpacing > 0 && NoteNear(pos, m_Settings.MinSpacing))

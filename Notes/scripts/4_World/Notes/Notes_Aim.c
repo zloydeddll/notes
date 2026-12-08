@@ -77,6 +77,39 @@ class Notes_Aim
 		return player.GetPosition() + Vector(0, 1.6, 0);
 	}
 
+	// The surface normal at a spot: RaycastRV gives the ray direction, not the normal, so two more rays
+	// a few centimetres beside the spot give three points of the surface. Falls back to facing the eye.
+	static vector SurfaceNormal(PlayerBase player, vector eye, vector spot)
+	{
+		vector dir = spot - eye;
+		dir.Normalize();
+		vector back = dir * -1;
+		// two directions across the ray
+		vector side = dir * vector.Up;
+		if (side.Length() < 0.01)
+			side = dir * vector.Aside;
+		side.Normalize();
+		vector across = side * dir;
+		across.Normalize();
+
+		vector p1;
+		vector p2;
+		vector n1;
+		Object o1;
+		float step = 0.08;
+		if (!SurfaceRay(player, eye, spot + side * step + dir * 0.3, p1, n1, o1))
+			return back;
+		if (!SurfaceRay(player, eye, spot + across * step + dir * 0.3, p2, n1, o1))
+			return back;
+		// the side rays must land on the same surface (not past an edge)
+		if (vector.Distance(p1, spot) > step * 3 || vector.Distance(p2, spot) > step * 3)
+			return back;
+		vector normal = (p1 - spot) * (p2 - spot);
+		if (normal.Length() < 0.000001)
+			return back;
+		return FaceTowards(normal, eye - spot);
+	}
+
 	// what a note can be pinned to: the ground and anything that does not move or walk away
 	static bool CanHoldNote(Object o)
 	{

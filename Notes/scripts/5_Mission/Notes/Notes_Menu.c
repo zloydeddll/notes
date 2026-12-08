@@ -126,6 +126,7 @@ class Notes_Menu extends UIScriptedMenu
 		m_PadClear = ButtonWidget.Cast(layoutRoot.FindAnyWidget("pad_clear"));
 		m_PadCancel = ButtonWidget.Cast(layoutRoot.FindAnyWidget("pad_cancel"));
 
+		LoadPaperImage();
 		SetLabel("close_x", "X");
 		SetLabel("save", "Сохранить");
 		SetLabel("kpk", "В КПК");
@@ -140,6 +141,33 @@ class Notes_Menu extends UIScriptedMenu
 		m_TextBox = new Notes_TextBox(m_Input, m_Lines);
 		m_TitleTextBox = new Notes_TextBox(m_TitleInput, MultilineTextWidget.Cast(layoutRoot.FindAnyWidget("title_lines")));
 		return layoutRoot;
+	}
+
+	// the texture of the vanilla sheet (the lined page seen when inspecting the item). The file name is
+	// not documented: the likely ones are tried, the found one is written to the log; without it the
+	// plain paper-coloured sheet stays.
+	protected void LoadPaperImage()
+	{
+		ImageWidget img = ImageWidget.Cast(layoutRoot.FindAnyWidget("paper_img"));
+		if (!img)
+			return;
+		array<string> files = {"dz\\gear\\consumables\\data\\loot_paper_co.paa", "dz\\gear\\consumables\\data\\paper_co.paa", "dz\\gear\\consumables\\data\\loot_paper_ca.paa", "dz\\gear\\consumables\\data\\paper_ca.paa"};
+		foreach (string file : files)
+		{
+			if (img.LoadImageFile(0, file))
+			{
+				img.SetImage(0);
+				img.Show(true);
+				// the torn edges of the texture show what is behind: no flat sheet under it
+				Widget sheet = layoutRoot.FindAnyWidget("sheet");
+				if (sheet)
+					sheet.SetColor(ARGB(0, 0, 0, 0));
+				Print("[Notes] paper texture: " + file);
+				return;
+			}
+		}
+		Print("[Notes] paper texture not found, plain sheet");
+		img.Show(false);
 	}
 
 	// puts the pending note into the window for the current mode
