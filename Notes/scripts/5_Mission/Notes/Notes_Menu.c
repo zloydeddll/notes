@@ -1,5 +1,4 @@
-// The note on screen, laid out like the vanilla note window (gui/layouts/day_z_inventory_note.layout):
-// grey window, OK-style buttons, the close cross in the corner.
+// The note on screen: a sheet of paper in the middle of the screen, dark ink, vanilla-style buttons under it.
 // Write mode: title, text (Enter breaks the line), "Сохранить", "Подписать" (signature pad).
 // Read mode: title, text, the signature and the signer's name in the corner, "В КПК".
 // Built once and only shown again afterwards (KPK found that building windows anew on every open makes
@@ -127,6 +126,7 @@ class Notes_Menu extends UIScriptedMenu
 		m_PadClear = ButtonWidget.Cast(layoutRoot.FindAnyWidget("pad_clear"));
 		m_PadCancel = ButtonWidget.Cast(layoutRoot.FindAnyWidget("pad_cancel"));
 
+		SetLabel("close_x", "X");
 		SetLabel("save", "Сохранить");
 		SetLabel("kpk", "В КПК");
 		SetLabel("sign", "Подписать");
@@ -246,7 +246,7 @@ class Notes_Menu extends UIScriptedMenu
 		}
 
 		if (!m_SigDrawn)
-			m_SigDrawn = DrawStrokes(m_SigCanvas, m_PendingSign, ARGB(255, 235, 235, 235), 2);
+			m_SigDrawn = DrawStrokes(m_SigCanvas, m_PendingSign, ARGB(255, 25, 25, 60), 2);
 
 		if (!m_Write)
 			return;

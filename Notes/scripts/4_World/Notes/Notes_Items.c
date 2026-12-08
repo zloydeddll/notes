@@ -171,7 +171,7 @@ class Notes_Base extends ItemBase
 			return false;
 		int format;
 		// notes saved by the first versions end here
-		if (ctx.Read(format) && format >= 2)
+		if (ctx.Read(format) && format == STORE_FORMAT)
 		{
 			if (!ctx.Read(m_NotesTitle) || !ctx.Read(m_NotesSign) || !ctx.Read(m_NotesSigner))
 				return false;
