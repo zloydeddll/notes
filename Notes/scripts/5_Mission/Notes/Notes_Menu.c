@@ -240,6 +240,7 @@ class Notes_MenuUI extends Notes_ClientUI
 {
 	override void OnServerText(Notes_Base target, int action, string text)
 	{
+		Print("[Notes] client: answer " + action + " from the server, opening the window");
 		if (action == Notes_A.SHOW_READ)
 		{
 			Notes_Menu.Open(target, false, text, 0);

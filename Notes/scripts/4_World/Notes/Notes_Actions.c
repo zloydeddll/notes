@@ -1,4 +1,7 @@
 // Sheet in hands: write (or add to) the note. The text comes from the server, then the window opens.
+// All the actions here work at the start of the action (OnStart*), not on the animation event
+// (OnExecute*): the vanilla sheet in hands may not play the "press" animation to its end, and then
+// OnExecute never came and nothing happened.
 class ActionNotesWrite : ActionSingleUseBase
 {
 	void ActionNotesWrite()
@@ -36,9 +39,10 @@ class ActionNotesWrite : ActionSingleUseBase
 		return true;
 	}
 
-	override void OnExecuteClient(ActionData action_data)
+	override void OnStartClient(ActionData action_data)
 	{
-		super.OnExecuteClient(action_data);
+		super.OnStartClient(action_data);
+		Print("[Notes] client: write requested");
 		Notes_Net.Send(action_data.m_Player, action_data.m_MainItem, Notes_A.GET_WRITE, "");
 	}
 };
@@ -75,9 +79,10 @@ class ActionNotesReadPaper : ActionSingleUseBase
 		return paper && paper.Notes_HasText();
 	}
 
-	override void OnExecuteClient(ActionData action_data)
+	override void OnStartClient(ActionData action_data)
 	{
-		super.OnExecuteClient(action_data);
+		super.OnStartClient(action_data);
+		Print("[Notes] client: read requested");
 		Notes_Net.Send(action_data.m_Player, action_data.m_MainItem, Notes_A.GET_READ, "");
 	}
 };
@@ -117,9 +122,9 @@ class ActionNotesPin : ActionSingleUseBase
 		return Notes_Aim.Find(player, pos, normal);
 	}
 
-	override void OnExecuteClient(ActionData action_data)
+	override void OnStartClient(ActionData action_data)
 	{
-		super.OnExecuteClient(action_data);
+		super.OnStartClient(action_data);
 		vector pos;
 		vector normal;
 		if (Notes_Aim.Find(action_data.m_Player, pos, normal, true))
@@ -148,9 +153,9 @@ class ActionNotesReadPinned : ActionInteractBase
 		return Notes_PinnedNote.Cast(target.GetObject()) != null;
 	}
 
-	override void OnExecuteClient(ActionData action_data)
+	override void OnStartClient(ActionData action_data)
 	{
-		super.OnExecuteClient(action_data);
+		super.OnStartClient(action_data);
 		Notes_Net.Send(action_data.m_Player, action_data.m_Target.GetObject(), Notes_A.GET_READ, "");
 	}
 };
@@ -177,9 +182,9 @@ class ActionNotesTakeDown : ActionInteractBase
 		return note && note.m_NotesCanTake;
 	}
 
-	override void OnExecuteServer(ActionData action_data)
+	override void OnStartServer(ActionData action_data)
 	{
-		super.OnExecuteServer(action_data);
+		super.OnStartServer(action_data);
 		if (Notes_Server.Get())
 			Notes_Server.Get().TakeDown(action_data.m_Player, Notes_PinnedNote.Cast(action_data.m_Target.GetObject()));
 	}

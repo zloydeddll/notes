@@ -48,6 +48,7 @@ class Notes_Server
 
 		if (!player || !player.IsAlive())
 			return;
+		Print("[Notes] server: request " + action + " from " + sender.GetName());
 		if (!target)
 		{
 			Print("[Notes] request " + action + " for a note that does not exist on the server");
