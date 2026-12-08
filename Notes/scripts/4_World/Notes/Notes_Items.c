@@ -47,29 +47,6 @@ class Notes_Base extends ItemBase
 		Notes_SetText(text);
 		return true;
 	}
-
-	override void OnRPC(PlayerIdentity sender, int rpc_type, ParamsReadContext ctx)
-	{
-		super.OnRPC(sender, rpc_type, ctx);
-		if (rpc_type != NOTES_RPC)
-			return;
-
-		Param5<int, int, int, int, string> data = new Param5<int, int, int, int, string>(0, 0, 0, 0, "");
-		if (!ctx.Read(data))
-			return;
-
-		if (GetGame().IsDedicatedServer())
-		{
-			if (sender && Notes_Server.Get())
-				Notes_Server.Get().OnChunk(this, sender, data.param1, data.param2, data.param3, data.param4, data.param5);
-		}
-		else
-		{
-			string text;
-			if (Notes_Client.s_Assembler.Add(data.param1, data.param2, data.param3, data.param4, data.param5, text))
-				Notes_Client.UI().OnServerText(this, data.param1, text);
-		}
-	}
 };
 
 // A sheet of paper: write on it in hands, pin it where you look.
@@ -133,5 +110,41 @@ class Notes_PinnedNote extends Notes_Base
 		RemoveAction(ActionTakeItemToHands);
 		AddAction(ActionNotesReadPinned);
 		AddAction(ActionNotesTakeDown);
+	}
+};
+
+// Every message of the mod arrives on the player's own object (see Notes_Net).
+modded class PlayerBase
+{
+	override void OnRPC(PlayerIdentity sender, int rpc_type, ParamsReadContext ctx)
+	{
+		super.OnRPC(sender, rpc_type, ctx);
+		if (rpc_type != NOTES_RPC)
+			return;
+
+		Param7<int, int, int, int, string, int, int> data = new Param7<int, int, int, int, string, int, int>(0, 0, 0, 0, "", 0, 0);
+		if (!ctx.Read(data))
+			return;
+		Notes_Base target = Notes_Base.Cast(GetGame().GetObjectByNetworkId(data.param6, data.param7));
+
+		if (GetGame().IsDedicatedServer())
+		{
+			// a client may only talk through its own player object
+			if (!sender || !GetIdentity() || sender.GetId() != GetIdentity().GetId())
+				return;
+			if (Notes_Server.Get())
+				Notes_Server.Get().OnChunk(this, target, sender, data.param1, data.param2, data.param3, data.param4, data.param5);
+			return;
+		}
+
+		string text;
+		if (!Notes_Client.s_Assembler.Add(data.param1, data.param2, data.param3, data.param4, data.param5, text))
+			return;
+		if (!target)
+		{
+			Print("[Notes] the note the server answered about is not on this client");
+			return;
+		}
+		Notes_Client.UI().OnServerText(target, data.param1, text);
 	}
 };

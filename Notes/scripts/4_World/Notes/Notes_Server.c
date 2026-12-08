@@ -30,7 +30,7 @@ class Notes_Server
 
 	// ------------------------------------------------------------------ requests from clients
 
-	void OnChunk(Notes_Base target, PlayerIdentity sender, int action, int index, int total, int totalBytes, string part)
+	void OnChunk(PlayerBase player, Notes_Base target, PlayerIdentity sender, int action, int index, int total, int totalBytes, string part)
 	{
 		// a client never needs more than one note at a time: a message bigger than that is junk
 		if (totalBytes > m_Settings.MaxChars * 4 + 16)
@@ -46,14 +46,18 @@ class Notes_Server
 		if (!assembler.Add(action, index, total, totalBytes, part, text))
 			return;
 
-		PlayerBase player = PlayerBase.Cast(sender.GetPlayer());
-		if (!player || !player.IsAlive() || !target)
+		if (!player || !player.IsAlive())
 			return;
+		if (!target)
+		{
+			Print("[Notes] request " + action + " for a note that does not exist on the server");
+			return;
+		}
 
 		if (action == Notes_A.GET_READ)
 		{
 			if (CanReachNote(player, target))
-				Notes_Net.Send(target, Notes_A.SHOW_READ, target.Notes_GetText(), sender);
+				Notes_Net.Send(player, target, Notes_A.SHOW_READ, target.Notes_GetText(), sender);
 			return;
 		}
 
@@ -66,11 +70,14 @@ class Notes_Server
 
 		Notes_Paper paper = Notes_Paper.Cast(target);
 		if (!paper || player.GetItemInHands() != paper)
+		{
+			Print("[Notes] request " + action + " refused: the sheet is not in the player's hands");
 			return;
+		}
 
 		if (action == Notes_A.GET_WRITE)
 		{
-			Notes_Net.Send(paper, Notes_A.SHOW_WRITE, m_Settings.MaxChars.ToString() + "\n" + paper.Notes_GetText(), sender);
+			Notes_Net.Send(player, paper, Notes_A.SHOW_WRITE, m_Settings.MaxChars.ToString() + "\n" + paper.Notes_GetText(), sender);
 			return;
 		}
 

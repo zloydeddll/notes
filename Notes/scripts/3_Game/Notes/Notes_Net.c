@@ -1,8 +1,9 @@
 // Transport (same scheme as in KPK): DayZ fails to read long strings in one RPC ("String CORRUPTED"),
 // so a message is cut into chunks and glued back on arrival. Chunks are cut by bytes right after an
 // ASCII separator, so a cut never lands inside a multi-byte (Russian) letter.
-// Wire format: Param5<int action, int index, int total, int totalBytes, string part>, sent on the
-// note object itself (the sheet or the note on a tree).
+// Wire format: Param7<int action, int index, int total, int totalBytes, string part, int netLow, int netHigh>.
+// It is sent on the player's own object (like KPK: the server does not take client RPCs on items);
+// the note it is about (sheet or pinned note) goes as its network id.
 class Notes_Net
 {
 	static const int CHUNK_BYTES = 400;
@@ -23,10 +24,14 @@ class Notes_Net
 		return best + 1;
 	}
 
-	static void Send(Object target, int action, string payload, PlayerIdentity recipient = null)
+	// carrier: the player object the RPC travels on (the client's own player / the recipient's player)
+	static void Send(Object carrier, Object target, int action, string payload, PlayerIdentity recipient = null)
 	{
-		if (!target)
+		if (!carrier || !target)
 			return;
+		int low;
+		int high;
+		target.GetNetworkID(low, high);
 		int len = payload.Length();
 		array<string> parts = new array<string>();
 		int start = 0;
@@ -51,7 +56,7 @@ class Notes_Net
 
 		int total = parts.Count();
 		for (int i = 0; i < total; i++)
-			GetGame().RPCSingleParam(target, NOTES_RPC, new Param5<int, int, int, int, string>(action, i, total, len, parts[i]), true, recipient);
+			GetGame().RPCSingleParam(carrier, NOTES_RPC, new Param7<int, int, int, int, string, int, int>(action, i, total, len, parts[i], low, high), true, recipient);
 	}
 };
 

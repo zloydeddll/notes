@@ -39,7 +39,7 @@ class ActionNotesWrite : ActionSingleUseBase
 	override void OnExecuteClient(ActionData action_data)
 	{
 		super.OnExecuteClient(action_data);
-		Notes_Net.Send(action_data.m_MainItem, Notes_A.GET_WRITE, "");
+		Notes_Net.Send(action_data.m_Player, action_data.m_MainItem, Notes_A.GET_WRITE, "");
 	}
 };
 
@@ -78,7 +78,7 @@ class ActionNotesReadPaper : ActionSingleUseBase
 	override void OnExecuteClient(ActionData action_data)
 	{
 		super.OnExecuteClient(action_data);
-		Notes_Net.Send(action_data.m_MainItem, Notes_A.GET_READ, "");
+		Notes_Net.Send(action_data.m_Player, action_data.m_MainItem, Notes_A.GET_READ, "");
 	}
 };
 
@@ -123,7 +123,7 @@ class ActionNotesPin : ActionSingleUseBase
 		vector pos;
 		vector normal;
 		if (Notes_Aim.Find(action_data.m_Player, pos, normal, true))
-			Notes_Net.Send(action_data.m_MainItem, Notes_A.PIN, Notes_Aim.PackSpot(pos, normal));
+			Notes_Net.Send(action_data.m_Player, action_data.m_MainItem, Notes_A.PIN, Notes_Aim.PackSpot(pos, normal));
 	}
 };
 
@@ -151,7 +151,7 @@ class ActionNotesReadPinned : ActionInteractBase
 	override void OnExecuteClient(ActionData action_data)
 	{
 		super.OnExecuteClient(action_data);
-		Notes_Net.Send(action_data.m_Target.GetObject(), Notes_A.GET_READ, "");
+		Notes_Net.Send(action_data.m_Player, action_data.m_Target.GetObject(), Notes_A.GET_READ, "");
 	}
 };
 

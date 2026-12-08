@@ -219,14 +219,14 @@ class Notes_Menu extends UIScriptedMenu
 		if (w == m_ToKPK && !m_Write)
 		{
 			if (m_Target)
-				Notes_Net.Send(m_Target, Notes_A.TO_KPK, "");
+				Notes_Net.Send(GetGame().GetPlayer(), m_Target, Notes_A.TO_KPK, "");
 			m_ToKPK.Show(false);   // one press is enough; the server answers with a notification
 			return true;
 		}
 		if (w == m_Save && m_Write)
 		{
 			if (m_Target)
-				Notes_Net.Send(m_Target, Notes_A.SAVE, m_TextBox.GetText());
+				Notes_Net.Send(GetGame().GetPlayer(), m_Target, Notes_A.SAVE, m_TextBox.GetText());
 			CloseIfOpen();
 			return true;
 		}
