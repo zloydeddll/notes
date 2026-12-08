@@ -211,29 +211,68 @@ class Notes_Server
 			Print("[Notes] !!! Notes_PinnedNote could not be created (is the mod in the PBO and the class in config.cpp?)");
 			return;
 		}
-		note.SetPosition(pos);
-		note.SetOrientation(PinOrientation(normal, player));
+		PlaceFlat(note, hitPos, normal, player);
 		note.Notes_CopyFrom(paper);
 		if (m_Settings.LifetimeDays > 0)
 			note.SetLifetime(m_Settings.LifetimeDays * 86400);
 		paper.DeleteSafe();
 	}
 
-	// the sheet lies flat in the model: on a wall it faces out along the normal (stood up by PinPitch),
-	// on the ground / a ceiling it lies flat with its top away from the player
-	protected vector PinOrientation(vector normal, PlayerBase player)
+	// Lays the sheet flat on the surface, upright, without tilt. Which axis of the vanilla model is the
+	// thin one is not guessed: it is read from the model's box. The thin axis goes along the surface
+	// normal, the longest one goes "up the wall" (on the ground / a ceiling: away from the player), the
+	// third one completes the frame with the same handedness as the object's own transform.
+	protected void PlaceFlat(Notes_PinnedNote note, vector surface, vector normal, PlayerBase player)
 	{
-		vector angles = normal.VectorToAngles();
-		float yaw = angles[0];
-		float tilt = angles[1];   // 0 for a wall, about 90 for the ground
-		if (tilt > 180)
-			tilt -= 360;
-		if (Math.AbsFloat(normal[1]) > 0.9)
+		vector box[2];
+		note.ClippingInfo(box);
+		vector size = box[1] - box[0];
+		vector center = (box[0] + box[1]) * 0.5;
+
+		int thin = 0;
+		for (int a = 1; a < 3; a++)
 		{
-			vector look = player.GetOrientation();
-			yaw = look[0];
+			if (size[a] < size[thin])
+				thin = a;
 		}
-		return Vector(yaw + m_Settings.PinYawOffset, m_Settings.PinPitch + tilt, m_Settings.PinRoll);
+		int longAxis = (thin + 1) % 3;
+		int third = (thin + 2) % 3;
+		if (size[third] > size[longAxis])
+		{
+			int swap = longAxis;
+			longAxis = third;
+			third = swap;
+		}
+
+		// "up" along the surface: world up projected onto it; on flat ground, away from the player
+		vector up = vector.Up - normal * vector.Dot(vector.Up, normal);
+		if (up.Length() < 0.2)
+		{
+			up = surface - player.GetPosition();
+			up = up - normal * vector.Dot(up, normal);
+		}
+		up.Normalize();
+
+		vector current[4];
+		note.GetTransform(current);
+		float hand = vector.Dot(current[0] * current[1], current[2]);
+
+		vector mat[4];
+		mat[thin] = normal;
+		mat[longAxis] = up;
+		mat[third] = normal * up;
+		if (vector.Dot(mat[0] * mat[1], mat[2]) * hand < 0)
+			mat[third] = mat[third] * -1;
+
+		// the middle of the model sits on the surface, lifted by half its thickness
+		vector middle = surface + normal * (size[thin] * 0.5 + m_Settings.PinSurfaceOffset);
+		mat[3] = middle - (mat[0] * center[0] + mat[1] * center[1] + mat[2] * center[2]);
+		note.SetTransform(mat);
+		// the network copies position / orientation: set them again from the result so clients get it
+		vector placedAt = note.GetPosition();
+		vector turned = note.GetOrientation();
+		note.SetPosition(placedAt);
+		note.SetOrientation(turned);
 	}
 
 	protected bool NoteNear(vector pos, float radius)

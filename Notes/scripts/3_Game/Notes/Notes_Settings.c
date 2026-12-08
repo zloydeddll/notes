@@ -10,11 +10,7 @@ class Notes_Settings
 	int LifetimeDays = 14;           // how long a note stays on a tree; 0 = use types.xml lifetime
 	bool AllowTakeDown = true;       // anyone may take a note off a tree (it becomes a sheet again)
 	float MinSpacing = 0.3;          // metres between two notes, so a tree cannot be plastered over
-	// how the sheet sits on the surface; tune here if the model sits wrong, no rebuild needed
 	float PinSurfaceOffset = 0.01;   // off the wall / bark
-	float PinPitch = 0;              // tilt of the sheet against the surface (0 = flat on the wall / ground)
-	float PinRoll = 0;
-	float PinYawOffset = 0;
 
 	protected static ref Notes_Settings s_Instance;
 
@@ -40,14 +36,9 @@ class Notes_Settings
 				return new Notes_Settings();
 			}
 		}
-		// version 1 stood the sheet up with PinPitch -90: with the vanilla model that made it stick out
-		// of the wall at a right angle
-		if (settings.Version < 2)
-		{
-			if (settings.PinPitch == -90)
-				settings.PinPitch = 0;
-			settings.Version = 2;
-		}
+		// the orientation fields of version 1 (PinPitch, PinRoll, PinYawOffset) are gone: the sheet is laid
+		// flat by the model's own box now; the file is rewritten without them
+		settings.Version = 3;
 		settings.Clamp();
 		JsonFileLoader<Notes_Settings>.JsonSaveFile(FILE, settings);
 		return settings;

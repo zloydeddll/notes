@@ -40,6 +40,7 @@ class Notes_Menu extends UIScriptedMenu
 	protected int m_LastCount = -1;
 	protected bool m_EnterHeld;
 	protected bool m_SigDrawn;      // read mode: the corner signature is drawn (needs the widget size)
+	protected bool m_ReadWrapped;   // read mode: the text is broken into lines (needs the widget size)
 
 	// signature pad
 	protected bool m_PadOpen;
@@ -216,7 +217,8 @@ class Notes_Menu extends UIScriptedMenu
 			m_Input.Show(false);
 			m_Counter.Show(false);
 			SetFocus(null);
-			m_Lines.SetText(m_PendingText);
+			m_Lines.SetText("");
+			m_ReadWrapped = false;   // wrapped in Update once the box has its size
 			m_SigName.Show(m_PendingSigner != "");
 			if (m_PendingSigner != "")
 				m_SigName.SetText(m_PendingSigner);
@@ -277,7 +279,11 @@ class Notes_Menu extends UIScriptedMenu
 			m_SigDrawn = DrawStrokes(m_SigCanvas, m_PendingSign, ARGB(255, 25, 25, 60), 2);
 
 		if (!m_Write)
+		{
+			if (!m_ReadWrapped)
+				m_ReadWrapped = WrapReadText();
 			return;
+		}
 
 		if (m_PadOpen)
 		{
@@ -317,7 +323,29 @@ class Notes_Menu extends UIScriptedMenu
 		}
 	}
 
-	// letters of the 17 px text that fit in one line of a box (~10.9 px a letter at 1080 lines)
+	// read mode: the text broken into lines that fit the sheet; long words are cut too (the text widget
+	// itself breaks lines only at spaces and let "123123..." run off the sheet)
+	protected bool WrapReadText()
+	{
+		int chars = BoxChars(m_Box);
+		if (chars <= 0)
+			return false;
+		array<string> lines = new array<string>();
+		array<int> starts = new array<int>();
+		Notes_TextBox.WrapInto(m_PendingText, chars, lines, starts);
+		string shown = "";
+		for (int i = 0; i < lines.Count(); i++)
+		{
+			if (i > 0)
+				shown += "\n";
+			shown += lines[i];
+		}
+		m_Lines.SetText(shown);
+		return true;
+	}
+
+	// letters of the 17 px text that fit in one line of a box (~10 px a letter at 1080 lines, a bit more
+	// than measured on a screenshot so a line never runs over)
 	protected int BoxChars(Widget box)
 	{
 		if (!box)
@@ -330,7 +358,7 @@ class Notes_Menu extends UIScriptedMenu
 		GetScreenSize(sw, sh);
 		if (sh <= 0)
 			sh = 1080;
-		float charW = 10.9 * sh / 1080.0;
+		float charW = 10.0 * sh / 1080.0;
 		int chars = bw * 0.95 / charW;
 		if (chars < 4)
 			chars = 4;
