@@ -215,8 +215,9 @@ class Notes_Menu extends UIScriptedMenu
 	}
 };
 
-// The text from the server opens the window.
-modded class Notes_ClientUI
+// The text from the server opens the window. A subclass, not a "modded class": a modded class must sit
+// in the same script module as the original (Notes_ClientUI is in 4_World), MissionGameplay installs it.
+class Notes_MenuUI extends Notes_ClientUI
 {
 	override void OnServerText(Notes_Base target, int action, string text)
 	{

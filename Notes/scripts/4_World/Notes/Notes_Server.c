@@ -36,14 +36,14 @@ class Notes_Server
 		if (totalBytes > m_Settings.MaxChars * 4 + 16)
 			return;
 		string id = sender.GetId();
-		Notes_Assembler asm = m_Assemblers.Get(id);
-		if (!asm)
+		Notes_Assembler assembler = m_Assemblers.Get(id);
+		if (!assembler)
 		{
-			asm = new Notes_Assembler();
-			m_Assemblers.Set(id, asm);
+			assembler = new Notes_Assembler();
+			m_Assemblers.Set(id, assembler);
 		}
 		string text;
-		if (!asm.Add(action, index, total, totalBytes, part, text))
+		if (!assembler.Add(action, index, total, totalBytes, part, text))
 			return;
 
 		PlayerBase player = PlayerBase.Cast(sender.GetPlayer());
