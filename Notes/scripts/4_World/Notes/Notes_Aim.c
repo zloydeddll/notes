@@ -77,37 +77,70 @@ class Notes_Aim
 		return player.GetPosition() + Vector(0, 1.6, 0);
 	}
 
-	// The surface normal at a spot: RaycastRV gives the ray direction, not the normal, so two more rays
-	// a few centimetres beside the spot give three points of the surface. Falls back to facing the eye.
-	static vector SurfaceNormal(PlayerBase player, vector eye, vector spot)
+	// The surface normal at a spot, from four rays parallel to the look ray, shifted 4 cm left / right /
+	// up / down. The hit points span the surface: left-right gives a line along it, up-down another,
+	// their cross product is the normal. RaycastRV's own "normal" is the ray direction, and the old
+	// fallback "towards the eye" is what turned the note to face the player.
+	// ok is false when the surface could not be measured (an edge, a thin branch).
+	static vector SurfaceNormal(PlayerBase player, vector eye, vector spot, out bool ok)
 	{
+		ok = false;
 		vector dir = spot - eye;
+		float len = dir.Length();
 		dir.Normalize();
-		vector back = dir * -1;
-		// two directions across the ray
 		vector side = dir * vector.Up;
 		if (side.Length() < 0.01)
-			side = dir * vector.Aside;
+			side = dir * vector.Aside;   // looking straight down / up
 		side.Normalize();
 		vector across = side * dir;
 		across.Normalize();
 
-		vector p1;
-		vector p2;
-		vector n1;
-		Object o1;
-		float step = 0.08;
-		if (!SurfaceRay(player, eye, spot + side * step + dir * 0.3, p1, n1, o1))
-			return back;
-		if (!SurfaceRay(player, eye, spot + across * step + dir * 0.3, p2, n1, o1))
-			return back;
-		// the side rays must land on the same surface (not past an edge)
-		if (vector.Distance(p1, spot) > step * 3 || vector.Distance(p2, spot) > step * 3)
-			return back;
-		vector normal = (p1 - spot) * (p2 - spot);
+		vector sideStep = side * 0.04;
+		vector upStep = across * 0.04;
+		vector sideBack = sideStep * -1;
+		vector upBack = upStep * -1;
+		vector pL;
+		vector pR;
+		vector pU;
+		vector pD;
+		if (!OffsetRay(player, eye, dir, len, sideBack, pL))
+			return FallbackNormal(eye, spot);
+		if (!OffsetRay(player, eye, dir, len, sideStep, pR))
+			return FallbackNormal(eye, spot);
+		if (!OffsetRay(player, eye, dir, len, upStep, pU))
+			return FallbackNormal(eye, spot);
+		if (!OffsetRay(player, eye, dir, len, upBack, pD))
+			return FallbackNormal(eye, spot);
+
+		// every point must lie near the aimed spot, or a ray slipped past an edge
+		float far = 0.25;
+		if (vector.Distance(pL, spot) > far || vector.Distance(pR, spot) > far || vector.Distance(pU, spot) > far || vector.Distance(pD, spot) > far)
+			return FallbackNormal(eye, spot);
+
+		vector normal = (pR - pL) * (pU - pD);
 		if (normal.Length() < 0.000001)
-			return back;
+			return FallbackNormal(eye, spot);
+		ok = true;
 		return FaceTowards(normal, eye - spot);
+	}
+
+	// one ray parallel to the look ray, shifted by offset, a little longer than the distance to the spot
+	protected static bool OffsetRay(PlayerBase player, vector eye, vector dir, float len, vector offset, out vector hit)
+	{
+		vector n;
+		Object o;
+		return SurfaceRay(player, eye + offset, eye + offset + dir * (len + 0.3), hit, n, o);
+	}
+
+	// unknown surface: treat it as an upright wall facing the player (horizontal, never tilted)
+	static vector FallbackNormal(vector eye, vector spot)
+	{
+		vector n = eye - spot;
+		n[1] = 0;
+		if (n.Length() < 0.001)
+			return vector.Up;
+		n.Normalize();
+		return n;
 	}
 
 	// what a note can be pinned to: the ground and anything that does not move or walk away

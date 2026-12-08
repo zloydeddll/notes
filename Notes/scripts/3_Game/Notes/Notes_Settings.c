@@ -11,6 +11,8 @@ class Notes_Settings
 	bool AllowTakeDown = true;       // anyone may take a note off a tree (it becomes a sheet again)
 	float MinSpacing = 0.3;          // metres between two notes, so a tree cannot be plastered over
 	float PinSurfaceOffset = 0.01;   // off the wall / bark
+	float PinYawOffset = 0;          // turn on the wall, degrees (180 if the written side faces the wall)
+	float PinFloorPitch = -90;       // tilt when pinned to the ground (lies flat)
 
 	protected static ref Notes_Settings s_Instance;
 
@@ -36,9 +38,13 @@ class Notes_Settings
 				return new Notes_Settings();
 			}
 		}
-		// the orientation fields of version 1 (PinPitch, PinRoll, PinYawOffset) are gone: the sheet is laid
-		// flat by the model's own box now; the file is rewritten without them
-		settings.Version = 3;
+		// version 4: PinYawOffset and PinFloorPitch (a yaw offset from version 1 files is reset to 0)
+		if (settings.Version < 4)
+		{
+			settings.PinYawOffset = 0;
+			settings.PinFloorPitch = -90;
+		}
+		settings.Version = 4;
 		settings.Clamp();
 		JsonFileLoader<Notes_Settings>.JsonSaveFile(FILE, settings);
 		return settings;
