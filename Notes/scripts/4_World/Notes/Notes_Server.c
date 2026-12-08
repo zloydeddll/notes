@@ -57,6 +57,13 @@ class Notes_Server
 			return;
 		}
 
+		if (action == Notes_A.TO_KPK)
+		{
+			if (CanReach(player, target))
+				CopyToKPK(player, target.Notes_GetText());
+			return;
+		}
+
 		Notes_Paper paper = Notes_Paper.Cast(target);
 		if (!paper || player.GetItemInHands() != paper)
 			return;
@@ -68,7 +75,13 @@ class Notes_Server
 		}
 
 		if (action == Notes_A.SAVE)
+		{
 			paper.Notes_SetText(Clean(text));
+			return;
+		}
+
+		if (action == Notes_A.PIN)
+			Pin(player, paper, text);
 	}
 
 	// the sheet is in the player's own hands / inventory, or the note on a tree is within reach
@@ -88,57 +101,54 @@ class Notes_Server
 		return text;
 	}
 
-	// ------------------------------------------------------------------ nail to a tree
+	// ------------------------------------------------------------------ pin where the player looks
 
-	void Pin(PlayerBase player, Notes_Paper paper, Object tree)
+	// spot = what the client saw ("x y z nx ny nz"). The server casts its own ray from the head to it:
+	// too far, through a wall, or onto a car / a player / a loose item is refused.
+	void Pin(PlayerBase player, Notes_Paper paper, string spot)
 	{
-		if (!player || !paper || !tree || !tree.IsTree())
+		if (!player || !paper || player.GetItemInHands() != paper || !paper.Notes_HasText())
 			return;
-		if (player.GetItemInHands() != paper || !paper.Notes_HasText())
+		vector aim;
+		vector normal;
+		if (!Notes_Aim.Unpack(spot, aim, normal))
 			return;
 
-		vector eye = player.GetPosition();
-		eye[1] = eye[1] + m_Settings.PinHeight;
-		vector center = tree.GetPosition();
-		center[1] = eye[1];
+		vector head = Notes_Aim.Head(player);
+		float dist = vector.Distance(head, aim);
+		if (dist > Notes_Aim.REACH + 0.3 || dist < 0.05)
+			return;
 
-		// the side of the trunk that faces the player
-		vector dir = eye - center;
-		dir[1] = 0;
-		if (dir.Length() < 0.05)
-		{
-			dir = player.GetDirection() * -1;
-			dir[1] = 0;
-		}
+		// the server's own ray, a little past the spot the client named
+		vector dir = aim - head;
 		dir.Normalize();
-		if (vector.Distance(eye, center) > 4)
-			return;
-
-		// find the bark: a ray from the player's chest towards the middle of the trunk
 		vector hitPos;
-		vector hitDir;
+		vector hitNormal;
 		int hitComp;
 		set<Object> hits = new set<Object>();
-		vector surface = center + dir * 0.2;
-		if (DayZPhysics.RaycastRV(eye, center - dir * 0.1, hitPos, hitDir, hitComp, hits, null, player, false, false, ObjIntersectView, 0.0))
+		if (!DayZPhysics.RaycastRV(head, aim + dir * 0.3, hitPos, hitNormal, hitComp, hits, null, player, true, false, ObjIntersectView, 0.0))
 		{
-			if (hits.Find(tree) >= 0)
-			{
-				surface = hitPos;
-				vector fromAxis = hitPos - center;
-				fromAxis[1] = 0;
-				if (fromAxis.Length() > 0.01)
-				{
-					dir = fromAxis;
-					dir.Normalize();
-				}
-			}
+			Tell(player, "Здесь не к чему прикрепить записку.");
+			return;
 		}
-		vector pos = surface + dir * m_Settings.PinSurfaceOffset;
+		// something stands between the head and the spot (a wall seen from the 3rd person camera)
+		if (vector.Distance(hitPos, aim) > 0.25)
+		{
+			Tell(player, "Не дотянуться: мешает препятствие.");
+			return;
+		}
+		if (hits.Count() > 0 && !Notes_Aim.CanHold(hits.Get(0)))
+		{
+			Tell(player, "Сюда записку не прикрепить.");
+			return;
+		}
+
+		normal = Notes_Aim.FacePlayer(normal, head - hitPos);
+		vector pos = hitPos + normal * m_Settings.PinSurfaceOffset;
 
 		if (m_Settings.MinSpacing > 0 && NoteNear(pos, m_Settings.MinSpacing))
 		{
-			Tell(player, "Здесь уже висит записка. Прибейте свою чуть в стороне.");
+			Tell(player, "Здесь уже висит записка. Прикрепите свою чуть в стороне.");
 			return;
 		}
 
@@ -148,14 +158,29 @@ class Notes_Server
 			Print("[Notes] !!! Notes_PinnedNote could not be created (is the mod in the PBO and the class in config.cpp?)");
 			return;
 		}
-		vector angles = dir.VectorToAngles();
-		float yaw = angles[0] + m_Settings.PinYawOffset;
 		note.SetPosition(pos);
-		note.SetOrientation(Vector(yaw, m_Settings.PinPitch, m_Settings.PinRoll));
+		note.SetOrientation(Orientation(normal, player));
 		note.Notes_SetText(paper.Notes_GetText());
 		if (m_Settings.LifetimeDays > 0)
 			note.SetLifetime(m_Settings.LifetimeDays * 86400);
 		paper.DeleteSafe();
+	}
+
+	// the sheet lies flat in the model: on a wall it faces out along the normal (stood up by PinPitch),
+	// on the ground / a ceiling it lies flat with its top away from the player
+	protected vector Orientation(vector normal, PlayerBase player)
+	{
+		vector angles = normal.VectorToAngles();
+		float yaw = angles[0];
+		float tilt = angles[1];   // 0 for a wall, about 90 for the ground
+		if (tilt > 180)
+			tilt -= 360;
+		if (Math.AbsFloat(normal[1]) > 0.9)
+		{
+			vector look = player.GetOrientation();
+			yaw = look[0];
+		}
+		return Vector(yaw + m_Settings.PinYawOffset, m_Settings.PinPitch + tilt, m_Settings.PinRoll);
 	}
 
 	protected bool NoteNear(vector pos, float radius)
@@ -192,6 +217,79 @@ class Notes_Server
 		if (paper)
 			paper.Notes_SetText(note.Notes_GetText());
 		note.Delete();
+	}
+
+	// ------------------------------------------------------------------ KPK
+
+	// the note goes into the "Заметки" tab of the player's KPK account. Needs a full KPK (not the brick)
+	// somewhere on the player and a registered account, like the tab itself.
+	protected void CopyToKPK(PlayerBase player, string text)
+	{
+#ifdef KPK
+		KPK_Server kpk = KPK_Server.Get();
+		if (!kpk || !player.GetIdentity() || text == "")
+			return;
+		if (!HasFullKPK(player))
+		{
+			Tell(player, "Нужен КПК с заметками (не «Вестник»).");
+			return;
+		}
+		string steamId = player.GetIdentity().GetPlainId();
+		KPK_Account acc = kpk.GetAccount(steamId);
+		if (!acc)
+		{
+			Tell(player, "Сначала зарегистрируйтесь в КПК.");
+			return;
+		}
+		string body = KPK_Util.Clean(text, kpk.m_Settings.NoteMaxLength, false);
+		foreach (KPK_Note old : acc.Notes)
+		{
+			if (old.Text == body)
+			{
+				Tell(player, "Эта записка уже есть в КПК.");
+				return;
+			}
+		}
+		if (acc.Notes.Count() >= kpk.m_Settings.MaxNotes)
+		{
+			Tell(player, "Память КПК заполнена: удалите старые заметки.");
+			return;
+		}
+		KPK_Note note = new KPK_Note();
+		note.Id = acc.TakeId();
+		note.Title = NoteTitle(body);
+		note.Text = body;
+		note.Date = KPK_Util.Now();
+		acc.Notes.Insert(note);
+		kpk.MarkDirty(steamId);
+		Tell(player, "Записка перенесена в КПК, вкладка «Заметки».");
+#endif
+	}
+
+#ifdef KPK
+	protected bool HasFullKPK(PlayerBase player)
+	{
+		array<EntityAI> items = new array<EntityAI>();
+		player.GetInventory().EnumerateInventory(InventoryTraversalType.PREORDER, items);
+		foreach (EntityAI item : items)
+		{
+			if (KPK_Device.IsKPK(item) && KPK_Const.FullAccess(KPK_Device.ModelOf(item)))
+				return true;
+		}
+		return false;
+	}
+#endif
+
+	// "Записка: " + the first words
+	protected string NoteTitle(string text)
+	{
+		string first = text;
+		int nl = first.IndexOf("\n");
+		if (nl > 0)
+			first = first.Substring(0, nl);
+		if (first.LengthUtf8() > 40)
+			first = first.SubstringUtf8(0, 40) + "…";
+		return "Записка: " + first;
 	}
 
 	protected void Tell(PlayerBase player, string text)

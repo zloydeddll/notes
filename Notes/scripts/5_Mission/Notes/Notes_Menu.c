@@ -12,6 +12,7 @@ class Notes_Menu extends UIScriptedMenu
 	protected MultilineTextWidget m_Lines;
 	protected ButtonWidget m_Save;
 	protected ButtonWidget m_Close;
+	protected ButtonWidget m_ToKPK;
 	protected TextWidget m_SaveLabel;
 	protected TextWidget m_CloseLabel;
 	protected ref Notes_TextBox m_TextBox;
@@ -77,6 +78,10 @@ class Notes_Menu extends UIScriptedMenu
 		m_Lines = MultilineTextWidget.Cast(layoutRoot.FindAnyWidget("lines"));
 		m_Save = ButtonWidget.Cast(layoutRoot.FindAnyWidget("save"));
 		m_Close = ButtonWidget.Cast(layoutRoot.FindAnyWidget("close"));
+		m_ToKPK = ButtonWidget.Cast(layoutRoot.FindAnyWidget("kpk"));
+		TextWidget kpkLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("kpk_label"));
+		if (kpkLabel)
+			kpkLabel.SetText("В КПК");
 		m_SaveLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("save_label"));
 		m_CloseLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("close_label"));
 		if (m_SaveLabel)
@@ -96,6 +101,7 @@ class Notes_Menu extends UIScriptedMenu
 			m_Title.SetText("ЗАПИСКА");
 			m_CloseLabel.SetText("ОТМЕНА");
 			m_Save.Show(true);
+			m_ToKPK.Show(false);
 			m_Input.Show(true);
 			m_Counter.Show(true);
 			m_TextBox.Reset(m_Pending, m_MaxChars);
@@ -107,6 +113,12 @@ class Notes_Menu extends UIScriptedMenu
 			m_Title.SetText("ЗАПИСКА");
 			m_CloseLabel.SetText("ЗАКРЫТЬ");
 			m_Save.Show(false);
+			// "В КПК" only with the KPK mod on the server
+#ifdef KPK
+			m_ToKPK.Show(true);
+#else
+			m_ToKPK.Show(false);
+#endif
 			m_Input.Show(false);
 			m_Counter.Show(false);
 			SetFocus(null);
@@ -202,6 +214,13 @@ class Notes_Menu extends UIScriptedMenu
 		if (w == m_Close)
 		{
 			CloseIfOpen();
+			return true;
+		}
+		if (w == m_ToKPK && !m_Write)
+		{
+			if (m_Target)
+				Notes_Net.Send(m_Target, Notes_A.TO_KPK, "");
+			m_ToKPK.Show(false);   // one press is enough; the server answers with a notification
 			return true;
 		}
 		if (w == m_Save && m_Write)

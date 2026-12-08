@@ -1,4 +1,4 @@
-// Common part of the sheet and the note on a tree: the text (server side only), saved with the item.
+// Common part of the sheet and the pinned note: the text (server side only), saved with the item.
 // Clients never get the text in advance; it is sent on request when someone opens the note.
 class Notes_Base extends ItemBase
 {
@@ -72,7 +72,7 @@ class Notes_Base extends ItemBase
 	}
 };
 
-// A sheet of paper: write on it in hands, nail it to a tree.
+// A sheet of paper: write on it in hands, pin it where you look.
 class Notes_Paper extends Notes_Base
 {
 	override void SetActions()
@@ -84,7 +84,7 @@ class Notes_Paper extends Notes_Base
 	}
 };
 
-// A note nailed to a tree. Hangs in the air where it was put (no physics), cannot be taken the usual
+// A pinned note (wall, tree, ground...). Hangs in the air where it was put (no physics), cannot be taken the usual
 // way and does not show in the "nearby" inventory; read it or take it down with the actions.
 class Notes_PinnedNote extends Notes_Base
 {

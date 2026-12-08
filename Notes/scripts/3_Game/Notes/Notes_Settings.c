@@ -9,10 +9,9 @@ class Notes_Settings
 	int LifetimeDays = 14;           // how long a note stays on a tree; 0 = use types.xml lifetime
 	bool AllowTakeDown = true;       // anyone may take a note off a tree (it becomes a sheet again)
 	float MinSpacing = 0.3;          // metres between two notes, so a tree cannot be plastered over
-	// how the sheet hangs on the trunk; tune here if the model sits wrong, no rebuild needed
-	float PinHeight = 1.5;           // above the player's feet
-	float PinSurfaceOffset = 0.01;   // off the bark
-	float PinPitch = -90;            // the vanilla sheet lies flat: stand it up
+	// how the sheet sits on the surface; tune here if the model sits wrong, no rebuild needed
+	float PinSurfaceOffset = 0.01;   // off the wall / bark
+	float PinPitch = -90;            // the vanilla sheet lies flat: on a wall it is stood up by this
 	float PinRoll = 0;
 	float PinYawOffset = 0;
 
@@ -51,6 +50,5 @@ class Notes_Settings
 		if (LifetimeDays < 0)
 			LifetimeDays = 0;
 		MinSpacing = Math.Clamp(MinSpacing, 0, 5);
-		PinHeight = Math.Clamp(PinHeight, 0.3, 2.5);
 	}
 };

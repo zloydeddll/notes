@@ -53,12 +53,12 @@ class CfgVehicles
 	// vanilla sheet of paper: its model, its look in the inventory, it still burns as kindling
 	class Paper;
 
-	// A sheet you can write on (in hands) and nail to a tree.
+	// A sheet you can write on (in hands) and pin where you look.
 	class Notes_Paper: Paper
 	{
 		scope = 2;
 		displayName = "Листок для записки";
-		descriptionShort = "Чистый лист бумаги. Возьмите в руки, чтобы написать записку, и прибейте её к дереву, чтобы другие сталкеры её прочли.";
+		descriptionShort = "Чистый лист бумаги. Возьмите в руки, чтобы написать записку, и прикрепите её к стене или дереву, чтобы другие сталкеры её прочли.";
 		// one sheet, never a stack (the text belongs to this very sheet)
 		canBeSplit = 0;
 		varQuantityInit = 0;
@@ -67,13 +67,13 @@ class CfgVehicles
 		varQuantityDestroyOnMin = 0;
 	};
 
-	// The note on a tree: a world object that cannot be picked up the usual way.
+	// A pinned note (wall, tree, ground...): a world object that cannot be picked up the usual way.
 	// Read it or take it down with the actions; it lives as long as types.xml (or settings.json) allows.
 	class Notes_PinnedNote: Paper
 	{
 		scope = 2;
-		displayName = "Записка на дереве";
-		descriptionShort = "Записка, прибитая к дереву.";
+		displayName = "Записка";
+		descriptionShort = "Прикреплённая записка.";
 		weight = 5;
 		// one sheet, never a stack (the text belongs to this very sheet)
 		canBeSplit = 0;

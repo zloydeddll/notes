@@ -82,25 +82,26 @@ class ActionNotesReadPaper : ActionSingleUseBase
 	}
 };
 
-// Written sheet in hands, looking at a tree: nail it to the trunk.
+// Written sheet in hands: pin it where the player looks (a wall, a tree, a fence, the ground...).
+// The client finds the spot (camera ray) and sends it; the server checks it with its own ray.
 class ActionNotesPin : ActionSingleUseBase
 {
 	void ActionNotesPin()
 	{
 		m_CommandUID = DayZPlayerConstants.CMD_ACTIONMOD_INTERACTONCE;
 		m_StanceMask = DayZPlayerConstants.STANCEMASK_ERECT | DayZPlayerConstants.STANCEMASK_CROUCH;
-		m_Text = "Прибить записку к дереву";
+		m_Text = "Прикрепить записку";
 	}
 
 	override void CreateConditionComponents()
 	{
 		m_ConditionItem = new CCINonRuined();
-		m_ConditionTarget = new CCTTree(UAMaxDistances.DEFAULT);
+		m_ConditionTarget = new CCTNone();
 	}
 
 	override bool HasTarget()
 	{
-		return true;
+		return false;
 	}
 
 	override bool ActionCondition(PlayerBase player, ActionTarget target, ItemBase item)
@@ -108,19 +109,25 @@ class ActionNotesPin : ActionSingleUseBase
 		Notes_Paper paper = Notes_Paper.Cast(item);
 		if (!paper || !paper.Notes_HasText())
 			return false;
-		Object tree = target.GetObject();
-		return tree && tree.IsTree();
+		// the server has no camera: it checks the spot when it arrives (Notes_Server.Pin)
+		if (GetGame().IsDedicatedServer())
+			return true;
+		vector pos;
+		vector normal;
+		return Notes_Aim.Find(player, pos, normal);
 	}
 
-	override void OnExecuteServer(ActionData action_data)
+	override void OnExecuteClient(ActionData action_data)
 	{
-		super.OnExecuteServer(action_data);
-		if (Notes_Server.Get())
-			Notes_Server.Get().Pin(action_data.m_Player, Notes_Paper.Cast(action_data.m_MainItem), action_data.m_Target.GetObject());
+		super.OnExecuteClient(action_data);
+		vector pos;
+		vector normal;
+		if (Notes_Aim.Find(action_data.m_Player, pos, normal, true))
+			Notes_Net.Send(action_data.m_MainItem, Notes_A.PIN, Notes_Aim.Pack(pos, normal));
 	}
 };
 
-// Looking at a note on a tree: read it.
+// Looking at a pinned note: read it.
 class ActionNotesReadPinned : ActionInteractBase
 {
 	void ActionNotesReadPinned()
@@ -148,7 +155,7 @@ class ActionNotesReadPinned : ActionInteractBase
 	}
 };
 
-// Looking at a note on a tree: take it down (it becomes a sheet in hands / inventory again).
+// Looking at a pinned note: take it down (it becomes a sheet in hands / inventory again).
 class ActionNotesTakeDown : ActionInteractBase
 {
 	void ActionNotesTakeDown()
