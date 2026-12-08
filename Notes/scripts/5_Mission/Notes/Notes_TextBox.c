@@ -39,6 +39,23 @@ class Notes_TextBox
 			m_Input.SetText(text);
 	}
 
+	// Enter: a line break at the cursor (the engine's one-line box cannot do it itself)
+	void InsertNewline()
+	{
+		if (!m_Input)
+			return;
+		string text = GetText();
+		int len = text.LengthUtf8();
+		if (len >= m_MaxChars)
+			return;
+		int c = Math.Clamp(m_Caret, 0, len);
+		text = text.SubstringUtf8(0, c) + "\n" + text.SubstringUtf8(c, len - c);
+		m_Input.SetText(text);
+		m_LastText = text;
+		m_Caret = c + 1;
+		m_ShownCaret = -2;
+	}
+
 	string GetText()
 	{
 		if (!m_Input)

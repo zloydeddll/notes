@@ -27,21 +27,46 @@ class Notes_Aim
 			return false;
 		vector cam = GetGame().GetCurrentCameraPosition();
 		vector dir = GetGame().GetCurrentCameraDirection();
+		vector head = NotesHeadPos(player);
 		// the 3rd person camera sits behind the player: the ray is long, the reach is counted from the head
-		vector rayEnd = cam + dir * (REACH + 4);
 		vector hitPos;
 		vector hitNormal;
-		int hitComp;
-		set<Object> hits = new set<Object>();
-		if (!DayZPhysics.RaycastRV(cam, rayEnd, hitPos, hitNormal, hitComp, hits, null, player, true, false, ObjIntersectView, 0.0))
+		Object hitObject;
+		if (!SurfaceRay(player, cam, cam + dir * (REACH + 4), hitPos, hitNormal, hitObject))
 			return false;
-		if (vector.Distance(NotesHeadPos(player), hitPos) > REACH)
+		if (vector.Distance(head, hitPos) > REACH)
 			return false;
-		if (hits.Count() > 0 && !CanHoldNote(hits.Get(0)))
+		if (!CanHoldNote(hitObject))
 			return false;
 		pos = hitPos;
-		normal = FaceTowards(hitNormal, NotesHeadPos(player) - hitPos);
+		normal = FaceTowards(hitNormal, head - hitPos);
 		return true;
+	}
+
+	// first surface on the ray that is not the player and not something the player carries (the sheet
+	// in hands sits right in front of the camera and stopped every ray before)
+	static bool SurfaceRay(PlayerBase player, vector from, vector to, out vector hitPos, out vector hitNormal, out Object hitObject)
+	{
+		vector dir = to - from;
+		dir.Normalize();
+		vector begin = from;
+		int hitComp;
+		set<Object> hits = new set<Object>();
+		EntityAI entity;
+		for (int attempt = 0; attempt < 4; attempt++)
+		{
+			hits.Clear();
+			if (!DayZPhysics.RaycastRV(begin, to, hitPos, hitNormal, hitComp, hits, null, player, true, false, ObjIntersectView, 0.0))
+				return false;
+			hitObject = null;
+			if (hits.Count() > 0)
+				hitObject = hits.Get(0);
+			entity = EntityAI.Cast(hitObject);
+			if (!entity || entity.GetHierarchyRootPlayer() != player)
+				return true;
+			begin = hitPos + dir * 0.05;
+		}
+		return false;
 	}
 
 	static vector NotesHeadPos(PlayerBase player)

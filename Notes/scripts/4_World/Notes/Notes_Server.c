@@ -33,7 +33,7 @@ class Notes_Server
 	void OnChunk(PlayerBase player, Notes_Base target, PlayerIdentity sender, int action, int index, int total, int totalBytes, string part)
 	{
 		// a client never needs more than one note at a time: a message bigger than that is junk
-		if (totalBytes > m_Settings.MaxChars * 4 + 16)
+		if (totalBytes > m_Settings.MaxChars * 4 + Notes_Sign.MAX_BYTES + 256)
 			return;
 		string id = sender.GetId();
 		Notes_Assembler assembler = m_Assemblers.Get(id);
@@ -55,17 +55,23 @@ class Notes_Server
 			return;
 		}
 
+		if (action == Notes_A.GET_META)
+		{
+			Notes_Net.Send(player, target, Notes_A.SHOW_META, target.Notes_GetTitle() + "\n" + target.Notes_GetSigner(), sender);
+			return;
+		}
+
 		if (action == Notes_A.GET_READ)
 		{
 			if (CanReachNote(player, target))
-				Notes_Net.Send(player, target, Notes_A.SHOW_READ, target.Notes_GetText(), sender);
+				Notes_Net.Send(player, target, Notes_A.SHOW_READ, target.Notes_GetTitle() + "\n" + target.Notes_GetSigner() + "\n" + target.Notes_GetSign() + "\n" + target.Notes_GetText(), sender);
 			return;
 		}
 
 		if (action == Notes_A.TO_KPK)
 		{
 			if (CanReachNote(player, target))
-				CopyToKPK(player, target.Notes_GetText());
+				CopyToKPK(player, target.Notes_GetTitle(), target.Notes_GetText());
 			return;
 		}
 
@@ -76,20 +82,49 @@ class Notes_Server
 			return;
 		}
 
-		if (action == Notes_A.GET_WRITE)
+		if (action == Notes_A.PIN)
 		{
-			Notes_Net.Send(player, paper, Notes_A.SHOW_WRITE, m_Settings.MaxChars.ToString() + "\n" + paper.Notes_GetText(), sender);
+			PinNote(player, paper, text);
 			return;
 		}
+
+		// everything below edits the sheet: a signed one stays as it is
+		if (paper.Notes_IsSigned())
+		{
+			TellPlayer(player, "Записка подписана, её уже не изменить.");
+			return;
+		}
+
+		if (action == Notes_A.GET_WRITE)
+		{
+			Notes_Net.Send(player, paper, Notes_A.SHOW_WRITE, m_Settings.MaxChars.ToString() + "\n" + paper.Notes_GetTitle() + "\n" + paper.Notes_GetText(), sender);
+			return;
+		}
+
+		string rest;
+		string title = CleanTitle(Notes_Str.TakeLine(text, rest));
 
 		if (action == Notes_A.SAVE)
 		{
-			paper.Notes_SetText(CleanText(text));
+			paper.Notes_SetTitle(title);
+			paper.Notes_SetText(CleanText(rest));
 			return;
 		}
 
-		if (action == Notes_A.PIN)
-			PinNote(player, paper, text);
+		if (action == Notes_A.SIGN)
+		{
+			string body;
+			string strokes = Notes_Str.TakeLine(rest, body);
+			if (!Notes_Sign.IsValid(strokes) || !sender)
+			{
+				TellPlayer(player, "Подпись не получилась, попробуйте ещё раз.");
+				return;
+			}
+			paper.Notes_SetTitle(title);
+			paper.Notes_SetText(CleanText(body));
+			paper.Notes_SetSign(strokes, sender.GetName());
+			TellPlayer(player, "Записка подписана.");
+		}
 	}
 
 	// the sheet is in the player's own hands / inventory, or the note on a tree is within reach
@@ -98,6 +133,16 @@ class Notes_Server
 		if (Notes_PinnedNote.Cast(target))
 			return vector.Distance(player.GetPosition(), target.GetPosition()) < 4;
 		return target.GetHierarchyRootPlayer() == player;
+	}
+
+	// one line, at most TITLE_CHARS letters
+	protected string CleanTitle(string title)
+	{
+		title.Replace("\r", " ");
+		title = title.Trim();
+		if (title.LengthUtf8() > Notes_Sign.TITLE_CHARS)
+			title = title.SubstringUtf8(0, Notes_Sign.TITLE_CHARS);
+		return title;
 	}
 
 	// trims spaces, cuts to the letter limit
@@ -132,9 +177,8 @@ class Notes_Server
 		dir.Normalize();
 		vector hitPos;
 		vector hitNormal;
-		int hitComp;
-		set<Object> hits = new set<Object>();
-		if (!DayZPhysics.RaycastRV(head, aim + dir * 0.3, hitPos, hitNormal, hitComp, hits, null, player, true, false, ObjIntersectView, 0.0))
+		Object hitObject;
+		if (!Notes_Aim.SurfaceRay(player, head, aim + dir * 0.3, hitPos, hitNormal, hitObject))
 		{
 			TellPlayer(player, "Здесь не к чему прикрепить записку.");
 			return;
@@ -145,7 +189,7 @@ class Notes_Server
 			TellPlayer(player, "Не дотянуться: мешает препятствие.");
 			return;
 		}
-		if (hits.Count() > 0 && !Notes_Aim.CanHoldNote(hits.Get(0)))
+		if (!Notes_Aim.CanHoldNote(hitObject))
 		{
 			TellPlayer(player, "Сюда записку не прикрепить.");
 			return;
@@ -168,7 +212,7 @@ class Notes_Server
 		}
 		note.SetPosition(pos);
 		note.SetOrientation(PinOrientation(normal, player));
-		note.Notes_SetText(paper.Notes_GetText());
+		note.Notes_CopyFrom(paper);
 		if (m_Settings.LifetimeDays > 0)
 			note.SetLifetime(m_Settings.LifetimeDays * 86400);
 		paper.DeleteSafe();
@@ -223,7 +267,7 @@ class Notes_Server
 			created = EntityAI.Cast(GetGame().CreateObjectEx("Notes_Paper", player.GetPosition(), ECE_PLACE_ON_SURFACE));
 		Notes_Paper paper = Notes_Paper.Cast(created);
 		if (paper)
-			paper.Notes_SetText(note.Notes_GetText());
+			paper.Notes_CopyFrom(note);
 		note.Delete();
 	}
 
@@ -231,7 +275,7 @@ class Notes_Server
 
 	// the note goes into the "Заметки" tab of the player's KPK account. Needs a full KPK (not the brick)
 	// somewhere on the player and a registered account, like the tab itself.
-	protected void CopyToKPK(PlayerBase player, string text)
+	protected void CopyToKPK(PlayerBase player, string title, string text)
 	{
 #ifdef KPK
 		KPK_Server kpk = KPK_Server.Get();
@@ -265,7 +309,10 @@ class Notes_Server
 		}
 		KPK_Note note = new KPK_Note();
 		note.Id = acc.TakeId();
-		note.Title = NoteTitle(body);
+		if (title != "")
+			note.Title = title;
+		else
+			note.Title = NoteTitle(body);
 		note.Text = body;
 		note.Date = KPK_Util.Now();
 		acc.Notes.Insert(note);

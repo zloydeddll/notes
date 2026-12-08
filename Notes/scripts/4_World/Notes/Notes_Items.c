@@ -1,13 +1,30 @@
-// Common part of the sheet and the pinned note: the text (server side only), saved with the item.
-// Clients never get the text in advance; it is sent on request when someone opens the note.
+// Common part of the sheet and the pinned note: text, title, signature (server side), saved with the item.
+// Clients never get the text in advance; it is sent on request when someone opens the note. The title and
+// the signer's name (item name / description in the inventory) are fetched once per change: the server
+// bumps a synced counter, a client that shows the item asks for them when the counter differs.
 class Notes_Base extends ItemBase
 {
+	static const int STORE_FORMAT = 2;   // 1 = text only (first versions)
+
 	protected string m_NotesText;
-	protected bool m_NotesHasText;   // synced: lets the client show "Прочитать" only for written sheets
+	protected string m_NotesTitle;
+	protected string m_NotesSign;     // signature strokes (Notes_Sign format), "" = not signed
+	protected string m_NotesSigner;   // name of the player who signed
+	protected bool m_NotesHasText;    // synced: "Прочитать" only for written sheets
+	protected bool m_NotesSigned;     // synced: a signed note cannot be edited any more
+	protected int m_NotesMetaRev;     // synced: changes when the title / signer change
+
+	// client: title and signer as last received
+	protected string m_NotesClientTitle;
+	protected string m_NotesClientSigner;
+	protected int m_NotesClientRev;
+	protected int m_NotesAskedRev = -1;
 
 	void Notes_Base()
 	{
 		RegisterNetSyncVariableBool("m_NotesHasText");
+		RegisterNetSyncVariableBool("m_NotesSigned");
+		RegisterNetSyncVariableInt("m_NotesMetaRev");
 	}
 
 	string Notes_GetText()
@@ -15,15 +32,19 @@ class Notes_Base extends ItemBase
 		return m_NotesText;
 	}
 
-	void Notes_SetText(string text)
+	string Notes_GetTitle()
 	{
-		m_NotesText = text;
-		bool has = text != "";
-		if (has != m_NotesHasText)
-		{
-			m_NotesHasText = has;
-			SetSynchDirty();
-		}
+		return m_NotesTitle;
+	}
+
+	string Notes_GetSign()
+	{
+		return m_NotesSign;
+	}
+
+	string Notes_GetSigner()
+	{
+		return m_NotesSigner;
 	}
 
 	bool Notes_HasText()
@@ -31,20 +52,133 @@ class Notes_Base extends ItemBase
 		return m_NotesHasText;
 	}
 
+	bool Notes_IsSigned()
+	{
+		return m_NotesSigned;
+	}
+
+	// server
+	void Notes_SetText(string text)
+	{
+		m_NotesText = text;
+		Notes_Sync();
+	}
+
+	void Notes_SetTitle(string title)
+	{
+		if (title == m_NotesTitle)
+			return;
+		m_NotesTitle = title;
+		m_NotesMetaRev++;
+		Notes_Sync();
+	}
+
+	void Notes_SetSign(string sign, string signer)
+	{
+		m_NotesSign = sign;
+		m_NotesSigner = signer;
+		m_NotesMetaRev++;
+		Notes_Sync();
+	}
+
+	void Notes_CopyFrom(Notes_Base other)
+	{
+		m_NotesText = other.Notes_GetText();
+		m_NotesTitle = other.Notes_GetTitle();
+		m_NotesSign = other.Notes_GetSign();
+		m_NotesSigner = other.Notes_GetSigner();
+		m_NotesMetaRev++;
+		Notes_Sync();
+	}
+
+	protected void Notes_Sync()
+	{
+		m_NotesHasText = m_NotesText != "";
+		m_NotesSigned = m_NotesSign != "";
+		SetSynchDirty();
+	}
+
+	// client: the answer to GET_META
+	void Notes_SetClientMeta(string title, string signer)
+	{
+		m_NotesClientTitle = title;
+		m_NotesClientSigner = signer;
+		m_NotesClientRev = m_NotesAskedRev;
+	}
+
+	// client: title / signer for the inventory; asks the server once per change
+	protected bool Notes_ClientMeta(out string title, out string signer)
+	{
+		if (GetGame().IsDedicatedServer())
+		{
+			title = m_NotesTitle;
+			signer = m_NotesSigner;
+			return true;
+		}
+		if (m_NotesMetaRev == 0)
+			return false;
+		if (m_NotesAskedRev != m_NotesMetaRev)
+		{
+			m_NotesAskedRev = m_NotesMetaRev;
+			Notes_Net.Send(GetGame().GetPlayer(), this, Notes_A.GET_META, "");
+		}
+		if (m_NotesClientRev != m_NotesMetaRev)
+			return false;
+		title = m_NotesClientTitle;
+		signer = m_NotesClientSigner;
+		return true;
+	}
+
+	override bool NameOverride(out string output)
+	{
+		string title;
+		string signer;
+		if (Notes_ClientMeta(title, signer) && title != "")
+		{
+			output = title;
+			return true;
+		}
+		return super.NameOverride(output);
+	}
+
+	override bool DescriptionOverride(out string output)
+	{
+		string title;
+		string signer;
+		if (Notes_ClientMeta(title, signer) && signer != "")
+		{
+			output = ConfigGetString("descriptionShort") + "\n\nПодписано: " + signer;
+			return true;
+		}
+		return super.DescriptionOverride(output);
+	}
+
 	override void OnStoreSave(ParamsWriteContext ctx)
 	{
 		super.OnStoreSave(ctx);
 		ctx.Write(m_NotesText);
+		ctx.Write(STORE_FORMAT);
+		ctx.Write(m_NotesTitle);
+		ctx.Write(m_NotesSign);
+		ctx.Write(m_NotesSigner);
 	}
 
 	override bool OnStoreLoad(ParamsReadContext ctx, int version)
 	{
 		if (!super.OnStoreLoad(ctx, version))
 			return false;
-		string text;
-		if (!ctx.Read(text))
+		if (!ctx.Read(m_NotesText))
 			return false;
-		Notes_SetText(text);
+		int format;
+		// notes saved by the first versions end here
+		if (ctx.Read(format) && format >= 2)
+		{
+			if (!ctx.Read(m_NotesTitle) || !ctx.Read(m_NotesSign) || !ctx.Read(m_NotesSigner))
+				return false;
+		}
+		if (m_NotesTitle != "" || m_NotesSigner != "")
+			m_NotesMetaRev = 1;
+		Notes_Sync();
 		return true;
 	}
 };
@@ -143,6 +277,13 @@ modded class PlayerBase
 		if (!target)
 		{
 			Print("[Notes] the note the server answered about is not on this client");
+			return;
+		}
+		if (data.param1 == Notes_A.SHOW_META)
+		{
+			string signer;
+			string title = Notes_Str.TakeLine(text, signer);
+			target.Notes_SetClientMeta(title, signer);
 			return;
 		}
 		Notes_Client.UI().OnServerText(target, data.param1, text);

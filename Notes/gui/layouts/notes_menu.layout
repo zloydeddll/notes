@@ -5,35 +5,337 @@ FrameWidgetClass Notes_Root {
  vexactpos 0
  hexactsize 0
  vexactsize 0
+ priority 50
  {
-  PanelWidgetClass dim {
+ PanelWidgetClass dim {
+  color 0.4471 0.4471 0.4471 0.7843
+  position 0 0
+  size 1 1
+  hexactpos 0
+  vexactpos 0
+  hexactsize 0
+  vexactsize 0
+  style rover_sim_colorable
+  ignorepointer 1
+ }
+ PanelWidgetClass sheet {
+  color 0.4706 0.4706 0.4706 0.4706
+  position 0 0
+  size 0.9 0.9
+  hexactpos 0
+  vexactpos 0
+  hexactsize 0
+  vexactsize 0
+  style rover_sim_black
+  halign center_ref
+  valign center_ref
+  {
+  TextWidgetClass title {
    ignorepointer 1
-   color 0 0 0 0.55
-   position 0 0
-   size 1 1
+   color 1 1 1 1
+   position 0.014 0.012
+   size 0.9 0.045
+   hexactpos 0
+   vexactpos 0
+   hexactsize 0
+   vexactsize 0
+   text ""
+   font "gui/fonts/sdf_MetronBook24"
+   "exact text" 1
+   "exact text size" 20
+   "text valign" center
+  }
+  PanelWidgetClass title_box {
+   color 0 0 0 0.25
+   position 0.014 0.012
+   size 0.6 0.045
    hexactpos 0
    vexactpos 0
    hexactsize 0
    vexactsize 0
    style rover_sim_colorable
+   clipchildren 1
+   {
+   EditBoxWidgetClass title_input {
+    color 0 0 0 0
+    position 0 0
+    size 1 1
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    font "gui/fonts/sdf_MetronBook24"
+    "exact text" 1
+    "exact text size" 18
+   }
+   MultilineTextWidgetClass title_lines {
+    ignorepointer 1
+    color 1 1 1 1
+    position 0.01 0.1
+    size 0.98 0.85
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    text ""
+    wrap 1
+    font "gui/fonts/sdf_MetronBook24"
+    "exact text" 1
+    "exact text size" 18
+   }
+   }
   }
-  PanelWidgetClass sheet {
-   color 0.88 0.84 0.7 1
-   position 0 0
-   size 0.36 0.72
-   halign center_ref
-   valign center_ref
+  PanelWidgetClass box {
+   color 0 0 0 0.25
+   position 0.014 0.067
+   size 0.972 0.77
+   hexactpos 0
+   vexactpos 0
+   hexactsize 0
+   vexactsize 0
+   style rover_sim_colorable
+   clipchildren 1
+   {
+   EditBoxWidgetClass input {
+    color 0 0 0 0
+    position 0 0
+    size 1 1
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    font "gui/fonts/sdf_MetronBook24"
+    "exact text" 1
+    "exact text size" 17
+   }
+   MultilineTextWidgetClass lines {
+    ignorepointer 1
+    color 1 1 1 1
+    position 0.01 0.01
+    size 0.98 0.98
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    text ""
+    wrap 1
+    font "gui/fonts/sdf_MetronBook24"
+    "exact text" 1
+    "exact text size" 17
+   }
+   }
+  }
+  TextWidgetClass counter {
+   ignorepointer 1
+   color 0.8 0.8 0.8 1
+   position 0.014 0.845
+   size 0.3 0.035
+   hexactpos 0
+   vexactpos 0
+   hexactsize 0
+   vexactsize 0
+   text ""
+   font "gui/fonts/sdf_MetronBook24"
+   "exact text" 1
+   "exact text size" 14
+   "text valign" center
+  }
+  CanvasWidgetClass sig_canvas {
+   ignorepointer 1
+   color 1 1 1 1
+   position 0.70 0.845
+   size 0.286 0.06
+   hexactpos 0
+   vexactpos 0
+   hexactsize 0
+   vexactsize 0
+  }
+  TextWidgetClass sig_name {
+   ignorepointer 1
+   color 0.8 0.8 0.8 1
+   position 0.40 0.85
+   size 0.29 0.05
+   hexactpos 0
+   vexactpos 0
+   hexactsize 0
+   vexactsize 0
+   text ""
+   font "gui/fonts/sdf_MetronBook24"
+   "exact text" 1
+   "exact text size" 14
+   "text halign" right
+   "text valign" center
+  }
+  ButtonWidgetClass kpk {
+   position 0.014 0.933
+   size 0.18 0.044
+   hexactpos 0
+   vexactpos 0
+   hexactsize 0
+   vexactsize 0
+   style Default
+   {
+   TextWidgetClass kpk_label {
+    ignorepointer 1
+    color 1 1 1 1
+    position 0 0
+    size 1 1
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    text ""
+    font "gui/fonts/sdf_MetronBook24"
+    "exact text" 1
+    "exact text size" 15
+    "text halign" center
+    "text valign" center
+   }
+   }
+  }
+  ButtonWidgetClass sign {
+   position 0.014 0.933
+   size 0.18 0.044
+   hexactpos 0
+   vexactpos 0
+   hexactsize 0
+   vexactsize 0
+   style Default
+   {
+   TextWidgetClass sign_label {
+    ignorepointer 1
+    color 1 1 1 1
+    position 0 0
+    size 1 1
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    text ""
+    font "gui/fonts/sdf_MetronBook24"
+    "exact text" 1
+    "exact text size" 15
+    "text halign" center
+    "text valign" center
+   }
+   }
+  }
+  ButtonWidgetClass save {
+   position 0.768 0.933
+   size 0.104 0.044
+   hexactpos 0
+   vexactpos 0
+   hexactsize 0
+   vexactsize 0
+   style Default
+   {
+   TextWidgetClass save_label {
+    ignorepointer 1
+    color 1 1 1 1
+    position 0 0
+    size 1 1
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    text ""
+    font "gui/fonts/sdf_MetronBook24"
+    "exact text" 1
+    "exact text size" 15
+    "text halign" center
+    "text valign" center
+   }
+   }
+  }
+  ButtonWidgetClass close {
+   position 0.882 0.933
+   size 0.104 0.044
+   hexactpos 0
+   vexactpos 0
+   hexactsize 0
+   vexactsize 0
+   style Default
+   {
+   TextWidgetClass close_label {
+    ignorepointer 1
+    color 1 1 1 1
+    position 0 0
+    size 1 1
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    text ""
+    font "gui/fonts/sdf_MetronBook24"
+    "exact text" 1
+    "exact text size" 15
+    "text halign" center
+    "text valign" center
+   }
+   }
+  }
+  PanelWidgetClass pad {
+   color 0.25 0.25 0.25 0.95
+   position 0.2 0.2
+   size 0.6 0.6
    hexactpos 0
    vexactpos 0
    hexactsize 0
    vexactsize 0
    style rover_sim_colorable
    {
-    TextWidgetClass title {
+   TextWidgetClass pad_hint {
+    ignorepointer 1
+    color 1 1 1 1
+    position 0.03 0.02
+    size 0.94 0.08
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    text ""
+    font "gui/fonts/sdf_MetronBook24"
+    "exact text" 1
+    "exact text size" 17
+    "text halign" center
+    "text valign" center
+   }
+   PanelWidgetClass pad_area {
+    color 0.92 0.9 0.84 1
+    position 0.03 0.12
+    size 0.94 0.7
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    style rover_sim_colorable
+    {
+    CanvasWidgetClass pad_canvas {
      ignorepointer 1
-     color 0.16 0.13 0.1 1
-     position 0.06 0.03
-     size 0.88 0.06
+     color 1 1 1 1
+     position 0 0
+     size 1 1
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+    }
+    }
+   }
+   ButtonWidgetClass pad_clear {
+    position 0.03 0.86
+    size 0.3 0.1
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    style Default
+    {
+    TextWidgetClass pad_clear_label {
+     ignorepointer 1
+     color 1 1 1 1
+     position 0 0
+     size 1 1
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -41,55 +343,26 @@ FrameWidgetClass Notes_Root {
      text ""
      font "gui/fonts/sdf_MetronBook24"
      "exact text" 1
-     "exact text size" 18
+     "exact text size" 15
      "text halign" center
      "text valign" center
     }
-    PanelWidgetClass box {
-     color 0.8 0.75 0.6 1
-     position 0.06 0.11
-     size 0.88 0.73
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     style rover_sim_colorable
-     clipchildren 1
-     {
-      EditBoxWidgetClass input {
-       color 0 0 0 0
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       font "gui/fonts/sdf_MetronBook24"
-       "exact text" 1
-       "exact text size" 15
-      }
-      MultilineTextWidgetClass lines {
-       ignorepointer 1
-       color 0.16 0.13 0.1 1
-       position 0.03 0.02
-       size 0.94 0.96
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       text ""
-       wrap 1
-       font "gui/fonts/sdf_MetronBook24"
-       "exact text" 1
-       "exact text size" 15
-      }
-     }
     }
-    TextWidgetClass counter {
+   }
+   ButtonWidgetClass pad_cancel {
+    position 0.35 0.86
+    size 0.3 0.1
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    style Default
+    {
+    TextWidgetClass pad_cancel_label {
      ignorepointer 1
-     color 0.4 0.34 0.26 1
-     position 0.06 0.86
-     size 0.4 0.04
+     color 1 1 1 1
+     position 0 0
+     size 1 1
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -97,124 +370,71 @@ FrameWidgetClass Notes_Root {
      text ""
      font "gui/fonts/sdf_MetronBook24"
      "exact text" 1
-     "exact text size" 13
+     "exact text size" 15
+     "text halign" center
      "text valign" center
     }
-    ButtonWidgetClass kpk {
-     position 0.06 0.86
-     size 0.3 0.07
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     style Empty
-     {
-      PanelWidgetClass kpk_bg {
-       ignorepointer 1
-       color 0.32 0.26 0.18 1
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       style rover_sim_colorable
-      }
-      TextWidgetClass kpk_label {
-       ignorepointer 1
-       color 0.95 0.91 0.8 1
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       text ""
-       font "gui/fonts/sdf_MetronBook24"
-       "exact text" 1
-       "exact text size" 15
-       "text halign" center
-       "text valign" center
-      }
-     }
-    }
-    ButtonWidgetClass save {
-     position 0.5 0.86
-     size 0.21 0.07
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     style Empty
-     {
-      PanelWidgetClass save_bg {
-       ignorepointer 1
-       color 0.32 0.26 0.18 1
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       style rover_sim_colorable
-      }
-      TextWidgetClass save_label {
-       ignorepointer 1
-       color 0.95 0.91 0.8 1
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       text ""
-       font "gui/fonts/sdf_MetronBook24"
-       "exact text" 1
-       "exact text size" 15
-       "text halign" center
-       "text valign" center
-      }
-     }
-    }
-    ButtonWidgetClass close {
-     position 0.73 0.86
-     size 0.21 0.07
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     style Empty
-     {
-      PanelWidgetClass close_bg {
-       ignorepointer 1
-       color 0.32 0.26 0.18 1
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       style rover_sim_colorable
-      }
-      TextWidgetClass close_label {
-       ignorepointer 1
-       color 0.95 0.91 0.8 1
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       text ""
-       font "gui/fonts/sdf_MetronBook24"
-       "exact text" 1
-       "exact text size" 15
-       "text halign" center
-       "text valign" center
-      }
-     }
     }
    }
+   ButtonWidgetClass pad_done {
+    position 0.67 0.86
+    size 0.3 0.1
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    style Default
+    {
+    TextWidgetClass pad_done_label {
+     ignorepointer 1
+     color 1 1 1 1
+     position 0 0
+     size 1 1
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     text ""
+     font "gui/fonts/sdf_MetronBook24"
+     "exact text" 1
+     "exact text size" 15
+     "text halign" center
+     "text valign" center
+    }
+    }
+   }
+   }
   }
+  }
+ }
+ ButtonWidgetClass close_x {
+  position 0.05 0.05
+  size 0.04 0.04
+  hexactpos 0
+  vexactpos 0
+  hexactsize 0
+  vexactsize 0
+  halign right_ref
+  fixaspect fixwidth
+  style Default
+  {
+  ImageWidgetClass close_x_icon {
+   ignorepointer 1
+   position 0 0
+   size 1 1
+   hexactpos 0
+   vexactpos 0
+   hexactsize 0
+   vexactsize 0
+   halign right_ref
+   fixaspect fixwidth
+   image0 "set:dayz_gui image:Close"
+   mode blend
+   "src alpha" 1
+   "no wrap" 1
+   filter 1
+  }
+  }
+ }
  }
 }

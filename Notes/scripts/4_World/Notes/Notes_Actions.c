@@ -30,8 +30,8 @@ class ActionNotesWrite : ActionSingleUseBase
 	override bool ActionCondition(PlayerBase player, ActionTarget target, ItemBase item)
 	{
 		Notes_Paper paper = Notes_Paper.Cast(item);
-		if (!paper)
-			return false;
+		if (!paper || paper.Notes_IsSigned())
+			return false;   // a signed note is final
 		if (paper.Notes_HasText())
 			m_Text = "Изменить записку";
 		else

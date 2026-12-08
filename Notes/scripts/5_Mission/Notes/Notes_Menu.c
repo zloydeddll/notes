@@ -1,4 +1,7 @@
-// The sheet on screen: read mode (text only) or write mode (field + "Сохранить").
+// The note on screen, laid out like the vanilla note window (gui/layouts/day_z_inventory_note.layout):
+// grey window, OK-style buttons, the close cross in the corner.
+// Write mode: title, text (Enter breaks the line), "Сохранить", "Подписать" (signature pad).
+// Read mode: title, text, the signature and the signer's name in the corner, "В КПК".
 // Built once and only shown again afterwards (KPK found that building windows anew on every open makes
 // the engine refuse new text widgets after a few opens). Updates only while it is open.
 class Notes_Menu extends UIScriptedMenu
@@ -6,32 +9,58 @@ class Notes_Menu extends UIScriptedMenu
 	protected static ref Notes_Menu s_Instance;
 
 	protected TextWidget m_Title;
+	protected Widget m_TitleBox;
+	protected EditBoxWidget m_TitleInput;
 	protected TextWidget m_Counter;
 	protected Widget m_Box;
 	protected EditBoxWidget m_Input;
 	protected MultilineTextWidget m_Lines;
+	protected CanvasWidget m_SigCanvas;
+	protected TextWidget m_SigName;
 	protected ButtonWidget m_Save;
 	protected ButtonWidget m_Close;
+	protected ButtonWidget m_CloseX;
 	protected ButtonWidget m_ToKPK;
-	protected TextWidget m_SaveLabel;
-	protected TextWidget m_CloseLabel;
+	protected ButtonWidget m_Sign;
+	protected Widget m_Pad;
+	protected CanvasWidget m_PadCanvas;
+	protected ButtonWidget m_PadDone;
+	protected ButtonWidget m_PadClear;
+	protected ButtonWidget m_PadCancel;
 	protected ref Notes_TextBox m_TextBox;
+	protected ref Notes_TextBox m_TitleTextBox;
 
 	protected Notes_Base m_Target;
 	protected bool m_Write;
 	protected int m_MaxChars = 500;
-	protected string m_Pending;
+	protected string m_PendingTitle;
+	protected string m_PendingText;
+	protected string m_PendingSigner;
+	protected string m_PendingSign;
 	protected float m_SyncTime;
 	protected int m_LastCount = -1;
+	protected bool m_EnterHeld;
+	protected bool m_SigDrawn;      // read mode: the corner signature is drawn (needs the widget size)
 
-	static void Open(Notes_Base target, bool write, string text, int maxChars)
+	// signature pad
+	protected bool m_PadOpen;
+	protected string m_Strokes;     // Notes_Sign format
+	protected bool m_Drawing;
+	protected float m_LastX;
+	protected float m_LastY;
+	protected string m_LastPoint;
+
+	static void Open(Notes_Base target, bool write, string title, string text, int maxChars, string signer = "", string sign = "")
 	{
 		if (!s_Instance)
 			s_Instance = new Notes_Menu();
 		s_Instance.m_Target = target;
 		s_Instance.m_Write = write;
 		s_Instance.m_MaxChars = maxChars;
-		s_Instance.m_Pending = text;
+		s_Instance.m_PendingTitle = title;
+		s_Instance.m_PendingText = text;
+		s_Instance.m_PendingSigner = signer;
+		s_Instance.m_PendingSign = sign;
 		if (s_Instance.layoutRoot && s_Instance.IsVisibleMenu())
 			s_Instance.FillSheet();
 		else
@@ -61,6 +90,13 @@ class Notes_Menu extends UIScriptedMenu
 		return GetGame().GetUIManager().GetMenu() == this;
 	}
 
+	protected void SetLabel(string button, string text)
+	{
+		TextWidget label = TextWidget.Cast(layoutRoot.FindAnyWidget(button + "_label"));
+		if (label)
+			label.SetText(text);
+	}
+
 	override Widget Init()
 	{
 		if (layoutRoot)
@@ -72,47 +108,77 @@ class Notes_Menu extends UIScriptedMenu
 			return null;
 		}
 		m_Title = TextWidget.Cast(layoutRoot.FindAnyWidget("title"));
+		m_TitleBox = layoutRoot.FindAnyWidget("title_box");
+		m_TitleInput = EditBoxWidget.Cast(layoutRoot.FindAnyWidget("title_input"));
 		m_Counter = TextWidget.Cast(layoutRoot.FindAnyWidget("counter"));
 		m_Box = layoutRoot.FindAnyWidget("box");
 		m_Input = EditBoxWidget.Cast(layoutRoot.FindAnyWidget("input"));
 		m_Lines = MultilineTextWidget.Cast(layoutRoot.FindAnyWidget("lines"));
+		m_SigCanvas = CanvasWidget.Cast(layoutRoot.FindAnyWidget("sig_canvas"));
+		m_SigName = TextWidget.Cast(layoutRoot.FindAnyWidget("sig_name"));
 		m_Save = ButtonWidget.Cast(layoutRoot.FindAnyWidget("save"));
 		m_Close = ButtonWidget.Cast(layoutRoot.FindAnyWidget("close"));
+		m_CloseX = ButtonWidget.Cast(layoutRoot.FindAnyWidget("close_x"));
 		m_ToKPK = ButtonWidget.Cast(layoutRoot.FindAnyWidget("kpk"));
-		TextWidget kpkLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("kpk_label"));
-		if (kpkLabel)
-			kpkLabel.SetText("В КПК");
-		m_SaveLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("save_label"));
-		m_CloseLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("close_label"));
-		if (m_SaveLabel)
-			m_SaveLabel.SetText("СОХРАНИТЬ");
+		m_Sign = ButtonWidget.Cast(layoutRoot.FindAnyWidget("sign"));
+		m_Pad = layoutRoot.FindAnyWidget("pad");
+		m_PadCanvas = CanvasWidget.Cast(layoutRoot.FindAnyWidget("pad_canvas"));
+		m_PadDone = ButtonWidget.Cast(layoutRoot.FindAnyWidget("pad_done"));
+		m_PadClear = ButtonWidget.Cast(layoutRoot.FindAnyWidget("pad_clear"));
+		m_PadCancel = ButtonWidget.Cast(layoutRoot.FindAnyWidget("pad_cancel"));
+
+		SetLabel("save", "Сохранить");
+		SetLabel("kpk", "В КПК");
+		SetLabel("sign", "Подписать");
+		SetLabel("pad_done", "Подписать");
+		SetLabel("pad_clear", "Стереть");
+		SetLabel("pad_cancel", "Отмена");
+		TextWidget hint = TextWidget.Cast(layoutRoot.FindAnyWidget("pad_hint"));
+		if (hint)
+			hint.SetText("Распишитесь мышью. После подписи записку нельзя изменить.");
+
 		m_TextBox = new Notes_TextBox(m_Input, m_Lines);
+		m_TitleTextBox = new Notes_TextBox(m_TitleInput, MultilineTextWidget.Cast(layoutRoot.FindAnyWidget("title_lines")));
 		return layoutRoot;
 	}
 
-	// puts the pending text into the window for the current mode
+	// puts the pending note into the window for the current mode
 	protected void FillSheet()
 	{
 		if (!layoutRoot)
 			return;
 		m_LastCount = -1;
+		ShowPad(false);
+		if (m_SigCanvas)
+			m_SigCanvas.Clear();
 		if (m_Write)
 		{
-			m_Title.SetText("ЗАПИСКА");
-			m_CloseLabel.SetText("ОТМЕНА");
+			m_Title.Show(false);
+			m_TitleBox.Show(true);
+			SetLabel("close", "Отмена");
 			m_Save.Show(true);
+			m_Sign.Show(true);
 			m_ToKPK.Show(false);
 			m_Input.Show(true);
 			m_Counter.Show(true);
-			m_TextBox.Reset(m_Pending, m_MaxChars);
+			m_SigName.Show(false);
+			m_TitleTextBox.Reset(m_PendingTitle, Notes_Sign.TITLE_CHARS);
+			m_TextBox.Reset(m_PendingText, m_MaxChars);
 			SetFocus(m_Input);
 			m_SyncTime = 1;   // draw right away
+			m_SigDrawn = true;
 		}
 		else
 		{
-			m_Title.SetText("ЗАПИСКА");
-			m_CloseLabel.SetText("ЗАКРЫТЬ");
+			m_TitleBox.Show(false);
+			m_Title.Show(true);
+			if (m_PendingTitle != "")
+				m_Title.SetText(m_PendingTitle);
+			else
+				m_Title.SetText("Записка");
+			SetLabel("close", "Закрыть");
 			m_Save.Show(false);
+			m_Sign.Show(false);
 			// "В КПК" only with the KPK mod on the server
 #ifdef KPK
 			m_ToKPK.Show(true);
@@ -122,7 +188,11 @@ class Notes_Menu extends UIScriptedMenu
 			m_Input.Show(false);
 			m_Counter.Show(false);
 			SetFocus(null);
-			m_Lines.SetText(m_Pending);
+			m_Lines.SetText(m_PendingText);
+			m_SigName.Show(m_PendingSigner != "");
+			if (m_PendingSigner != "")
+				m_SigName.SetText(m_PendingSigner);
+			m_SigDrawn = m_PendingSign == "";
 		}
 	}
 
@@ -161,7 +231,10 @@ class Notes_Menu extends UIScriptedMenu
 		if (GetUApi().GetInputByID(UAUIBack).LocalPress() || KeyState(KeyCode.KC_ESCAPE))
 		{
 			ClearKey(KeyCode.KC_ESCAPE);
-			CloseIfOpen();
+			if (m_PadOpen)
+				ShowPad(false);
+			else
+				CloseIfOpen();
 			return;
 		}
 
@@ -172,15 +245,42 @@ class Notes_Menu extends UIScriptedMenu
 			return;
 		}
 
+		if (!m_SigDrawn)
+			m_SigDrawn = DrawStrokes(m_SigCanvas, m_PendingSign, ARGB(255, 235, 235, 235), 2);
+
 		if (!m_Write)
 			return;
 
-		// the field is redrawn ~30 times a second, not every frame
+		if (m_PadOpen)
+		{
+			UpdatePad();
+			return;
+		}
+
+		// Enter: a new line in the text; in the title it moves on to the text
+		bool enter = KeyState(KeyCode.KC_RETURN) || KeyState(KeyCode.KC_NUMPADENTER);
+		if (enter && !m_EnterHeld)
+		{
+			Widget focus = GetFocus();
+			if (focus == m_Input)
+				m_TextBox.InsertNewline();
+			else if (focus == m_TitleInput)
+				SetFocus(m_Input);
+			// the engine's box may drop the focus on Enter: keep it
+			if (focus == m_Input)
+				SetFocus(m_Input);
+			m_SyncTime = 1;
+		}
+		m_EnterHeld = enter;
+
+		// the fields are redrawn ~30 times a second, not every frame
 		m_SyncTime += timeslice;
 		if (m_SyncTime < 0.033)
 			return;
 		m_SyncTime = 0;
-		m_TextBox.Sync(BoxChars(), GetFocus() == m_Input);
+		Widget focused = GetFocus();
+		m_TextBox.Sync(BoxChars(m_Box), focused == m_Input);
+		m_TitleTextBox.Sync(BoxChars(m_TitleBox), focused == m_TitleInput);
 		int count = m_TextBox.Length();
 		if (count != m_LastCount)
 		{
@@ -189,29 +289,117 @@ class Notes_Menu extends UIScriptedMenu
 		}
 	}
 
-	// letters of the 15 px text that fit in one line of the box (~9.6 px a letter at 1080 lines)
-	protected int BoxChars()
+	// letters of the 17 px text that fit in one line of a box (~10.9 px a letter at 1080 lines)
+	protected int BoxChars(Widget box)
 	{
-		if (!m_Box)
+		if (!box)
 			return 0;
 		float bw, bh;
-		m_Box.GetScreenSize(bw, bh);
+		box.GetScreenSize(bw, bh);
 		if (bw <= 4)
 			return 0;
 		int sw, sh;
 		GetScreenSize(sw, sh);
 		if (sh <= 0)
 			sh = 1080;
-		float charW = 9.6 * sh / 1080.0;
-		int chars = bw * 0.92 / charW;
+		float charW = 10.9 * sh / 1080.0;
+		int chars = bw * 0.95 / charW;
 		if (chars < 4)
 			chars = 4;
 		return chars;
 	}
 
+	// ------------------------------------------------------------------ signature
+
+	protected void ShowPad(bool show)
+	{
+		m_PadOpen = show;
+		m_Drawing = false;
+		if (m_Pad)
+			m_Pad.Show(show);
+		if (show)
+		{
+			m_Strokes = "";
+			if (m_PadCanvas)
+				m_PadCanvas.Clear();
+			SetFocus(null);
+		}
+	}
+
+	// mouse held over the pad: the line follows it; points are kept on a 64x64 grid (Notes_Sign)
+	protected void UpdatePad()
+	{
+		if (!m_PadCanvas)
+			return;
+		float px, py, pw, ph;
+		m_PadCanvas.GetScreenPos(px, py);
+		m_PadCanvas.GetScreenSize(pw, ph);
+		if (pw < 4 || ph < 4)
+			return;
+		int mx, my;
+		GetMousePos(mx, my);
+		float x = (mx - px) / pw;
+		float y = (my - py) / ph;
+		bool inside = x >= 0 && x <= 1 && y >= 0 && y <= 1;
+		bool pressed = (GetMouseState(MouseState.LEFT) & 0x80000000) != 0;
+
+		if (!pressed || !inside)
+		{
+			m_Drawing = false;
+			return;
+		}
+		if (m_Strokes.Length() > Notes_Sign.MAX_BYTES - 8)
+			return;
+		string point = Notes_Sign.Point(x, y);
+		if (!m_Drawing)
+		{
+			m_Drawing = true;
+			if (m_Strokes != "")
+				m_Strokes += "|";
+			m_Strokes += point;
+			m_LastPoint = point;
+			m_LastX = x;
+			m_LastY = y;
+			return;
+		}
+		if (point == m_LastPoint)
+			return;
+		m_Strokes += point;
+		m_PadCanvas.DrawLine(m_LastX * pw, m_LastY * ph, x * pw, y * ph, 3, ARGB(255, 20, 20, 30));
+		m_LastPoint = point;
+		m_LastX = x;
+		m_LastY = y;
+	}
+
+	// strokes into a canvas, scaled to its size (keeping the pad's proportions); false while the
+	// canvas has no size yet (first frame of the window)
+	protected bool DrawStrokes(CanvasWidget canvas, string strokes, int color, float width)
+	{
+		if (!canvas)
+			return true;
+		float cw, ch;
+		canvas.GetScreenSize(cw, ch);
+		if (cw < 4 || ch < 4)
+			return false;
+		canvas.Clear();
+		// the pad is wider than tall: fit it into the canvas, aligned right
+		float padW = 1.0;
+		float padH = 0.45;
+		float scale = Math.Min(cw / padW, ch / padH);
+		float offX = cw - padW * scale;
+		array<ref array<float>> lines = new array<ref array<float>>();
+		Notes_Sign.Decode(strokes, lines);
+		foreach (array<float> pts : lines)
+		{
+			for (int i = 2; i + 1 < pts.Count(); i += 2)
+				canvas.DrawLine(offX + pts[i - 2] * padW * scale, pts[i - 1] * padH * scale, offX + pts[i] * padW * scale, pts[i + 1] * padH * scale, width, color);
+		}
+		return true;
+	}
+
 	override bool OnClick(Widget w, int x, int y, int button)
 	{
-		if (w == m_Close)
+		if (w == m_Close || w == m_CloseX)
 		{
 			CloseIfOpen();
 			return true;
@@ -223,14 +411,50 @@ class Notes_Menu extends UIScriptedMenu
 			m_ToKPK.Show(false);   // one press is enough; the server answers with a notification
 			return true;
 		}
-		if (w == m_Save && m_Write)
+		if (!m_Write)
+			return super.OnClick(w, x, y, button);
+
+		if (w == m_Save)
 		{
 			if (m_Target)
-				Notes_Net.Send(GetGame().GetPlayer(), m_Target, Notes_A.SAVE, m_TextBox.GetText());
+				Notes_Net.Send(GetGame().GetPlayer(), m_Target, Notes_A.SAVE, TitleLine() + "\n" + m_TextBox.GetText());
+			CloseIfOpen();
+			return true;
+		}
+		if (w == m_Sign)
+		{
+			ShowPad(true);
+			return true;
+		}
+		if (w == m_PadClear)
+		{
+			m_Strokes = "";
+			m_PadCanvas.Clear();
+			return true;
+		}
+		if (w == m_PadCancel)
+		{
+			ShowPad(false);
+			return true;
+		}
+		if (w == m_PadDone)
+		{
+			if (m_Strokes.Length() < 4)
+				return true;   // nothing drawn yet
+			if (m_Target)
+				Notes_Net.Send(GetGame().GetPlayer(), m_Target, Notes_A.SIGN, TitleLine() + "\n" + m_Strokes + "\n" + m_TextBox.GetText());
 			CloseIfOpen();
 			return true;
 		}
 		return super.OnClick(w, x, y, button);
+	}
+
+	// the title as one line
+	protected string TitleLine()
+	{
+		string title = m_TitleTextBox.GetText();
+		title.Replace("\n", " ");
+		return title;
 	}
 };
 
@@ -241,18 +465,24 @@ class Notes_MenuUI extends Notes_ClientUI
 	override void OnServerText(Notes_Base target, int action, string text)
 	{
 		Print("[Notes] client: answer " + action + " from the server, opening the window");
+		string rest;
 		if (action == Notes_A.SHOW_READ)
 		{
-			Notes_Menu.Open(target, false, text, 0);
+			string title = Notes_Str.TakeLine(text, rest);
+			string afterSigner;
+			string signer = Notes_Str.TakeLine(rest, afterSigner);
+			string body;
+			string sign = Notes_Str.TakeLine(afterSigner, body);
+			Notes_Menu.Open(target, false, title, body, 0, signer, sign);
 			return;
 		}
 		if (action == Notes_A.SHOW_WRITE)
 		{
-			int nl = text.IndexOf("\n");
-			if (nl < 0)
-				return;
-			int maxChars = text.Substring(0, nl).ToInt();
-			Notes_Menu.Open(target, true, text.Substring(nl + 1, text.Length() - nl - 1), maxChars);
+			string afterMax;
+			int maxChars = Notes_Str.TakeLine(text, afterMax).ToInt();
+			string text2;
+			string wTitle = Notes_Str.TakeLine(afterMax, text2);
+			Notes_Menu.Open(target, true, wTitle, text2, maxChars);
 		}
 	}
 };
