@@ -21,6 +21,8 @@ class Notes_Menu extends UIScriptedMenu
 	protected ButtonWidget m_CloseX;
 	protected ButtonWidget m_ToKPK;
 	protected ButtonWidget m_Sign;
+	protected ButtonWidget m_PreviousPage;
+	protected ButtonWidget m_NextPage;
 	protected Widget m_Pad;
 	protected CanvasWidget m_PadCanvas;
 	protected ButtonWidget m_PadDone;
@@ -40,7 +42,10 @@ class Notes_Menu extends UIScriptedMenu
 	protected int m_LastCount = -1;
 	protected bool m_EnterHeld;
 	protected bool m_SigDrawn;      // read mode: the corner signature is drawn (needs the widget size)
-	protected bool m_ReadWrapped;   // read mode: the text is broken into lines (needs the widget size)
+	protected ref array<string> m_ReadLines = new array<string>();
+	protected int m_ReadPage;
+	protected int m_ReadChars;
+	protected int m_ReadLinesPerPage;
 
 	// signature pad
 	protected bool m_PadOpen;
@@ -121,6 +126,8 @@ class Notes_Menu extends UIScriptedMenu
 		m_CloseX = ButtonWidget.Cast(layoutRoot.FindAnyWidget("close_x"));
 		m_ToKPK = ButtonWidget.Cast(layoutRoot.FindAnyWidget("kpk"));
 		m_Sign = ButtonWidget.Cast(layoutRoot.FindAnyWidget("sign"));
+		m_PreviousPage = ButtonWidget.Cast(layoutRoot.FindAnyWidget("previous_page"));
+		m_NextPage = ButtonWidget.Cast(layoutRoot.FindAnyWidget("next_page"));
 		m_Pad = layoutRoot.FindAnyWidget("pad");
 		m_PadCanvas = CanvasWidget.Cast(layoutRoot.FindAnyWidget("pad_canvas"));
 		m_PadDone = ButtonWidget.Cast(layoutRoot.FindAnyWidget("pad_done"));
@@ -137,7 +144,7 @@ class Notes_Menu extends UIScriptedMenu
 		SetLabel("pad_cancel", "Отмена");
 		TextWidget hint = TextWidget.Cast(layoutRoot.FindAnyWidget("pad_hint"));
 		if (hint)
-			hint.SetText("Распишитесь мышью. После подписи записку нельзя изменить.");
+			hint.SetText("Проведите линию мышью. После подписи записку нельзя изменить.");
 
 		m_TextBox = new Notes_TextBox(m_Input, m_Lines);
 		m_TitleTextBox = new Notes_TextBox(m_TitleInput, MultilineTextWidget.Cast(layoutRoot.FindAnyWidget("title_lines")));
@@ -178,6 +185,8 @@ class Notes_Menu extends UIScriptedMenu
 			return;
 		m_LastCount = -1;
 		ShowPad(false);
+		m_PreviousPage.Show(false);
+		m_NextPage.Show(false);
 		if (m_SigCanvas)
 			m_SigCanvas.Clear();
 		if (m_Write)
@@ -218,7 +227,9 @@ class Notes_Menu extends UIScriptedMenu
 			m_Counter.Show(false);
 			SetFocus(null);
 			m_Lines.SetText("");
-			m_ReadWrapped = false;   // wrapped in Update once the box has its size
+			m_ReadPage = 0;
+			m_ReadChars = 0;
+			m_ReadLinesPerPage = 0;
 			m_SigName.Show(m_PendingSigner != "");
 			if (m_PendingSigner != "")
 				m_SigName.SetText(m_PendingSigner);
@@ -280,8 +291,7 @@ class Notes_Menu extends UIScriptedMenu
 
 		if (!m_Write)
 		{
-			if (!m_ReadWrapped)
-				m_ReadWrapped = WrapReadText();
+			UpdateReadPages();
 			return;
 		}
 
@@ -341,23 +351,45 @@ class Notes_Menu extends UIScriptedMenu
 
 	// read mode: the text broken into lines that fit the sheet; long words are cut too (the text widget
 	// itself breaks lines only at spaces and let "123123..." run off the sheet)
-	protected bool WrapReadText()
+	protected void UpdateReadPages()
 	{
 		int chars = BoxChars(m_Box);
-		if (chars <= 0)
-			return false;
-		array<string> lines = new array<string>();
-		array<int> starts = new array<int>();
-		Notes_TextBox.WrapInto(m_PendingText, chars, lines, starts);
-		string shown = "";
-		for (int i = 0; i < lines.Count(); i++)
+		int linesPerPage = BoxLines(m_Box);
+		if (chars <= 0 || linesPerPage <= 0)
+			return;
+		if (chars == m_ReadChars && linesPerPage == m_ReadLinesPerPage)
+			return;
+		if (chars != m_ReadChars)
 		{
-			if (i > 0)
+			array<int> starts = new array<int>();
+			m_ReadLines.Clear();
+			Notes_TextBox.WrapInto(m_PendingText, chars, m_ReadLines, starts);
+		}
+		m_ReadChars = chars;
+		m_ReadLinesPerPage = linesPerPage;
+		ShowReadPage(m_ReadPage);
+	}
+
+	protected void ShowReadPage(int page)
+	{
+		if (m_ReadLinesPerPage <= 0)
+			return;
+		int lastPage = Math.Max(0, m_ReadLines.Count() - 1) / m_ReadLinesPerPage;
+		m_ReadPage = Math.Clamp(page, 0, lastPage);
+		int start = m_ReadPage * m_ReadLinesPerPage;
+		int end = Math.Min(start + m_ReadLinesPerPage, m_ReadLines.Count());
+		string shown = "";
+		for (int i = start; i < end; i++)
+		{
+			if (i > start)
 				shown += "\n";
-			shown += lines[i];
+			shown += m_ReadLines[i];
 		}
 		m_Lines.SetText(shown);
-		return true;
+		m_PreviousPage.Show(m_ReadPage > 0);
+		m_NextPage.Show(m_ReadPage < lastPage);
+		m_Counter.Show(lastPage > 0);
+		m_Counter.SetText(string.Format("%1 / %2", m_ReadPage + 1, lastPage + 1));
 	}
 
 	// letters of the 17 px text that fit in one line of a box (~10 px a letter at 1080 lines, a bit more
@@ -484,7 +516,17 @@ class Notes_Menu extends UIScriptedMenu
 			return true;
 		}
 		if (!m_Write)
+		{
+			if (w == m_PreviousPage || w == m_NextPage)
+			{
+				if (w == m_PreviousPage)
+					ShowReadPage(m_ReadPage - 1);
+				else
+					ShowReadPage(m_ReadPage + 1);
+				return true;
+			}
 			return super.OnClick(w, x, y, button);
+		}
 
 		if (w == m_Save)
 		{
@@ -511,8 +553,8 @@ class Notes_Menu extends UIScriptedMenu
 		}
 		if (w == m_PadDone)
 		{
-			if (m_Strokes.Length() < 4)
-				return true;   // nothing drawn yet
+			if (!Notes_Sign.IsValid(m_Strokes))
+				return true;   // at least one visible segment is required
 			if (m_Target)
 				Notes_Net.Send(GetGame().GetPlayer(), m_Target, Notes_A.SIGN, TitleLine() + "\n" + m_Strokes + "\n" + m_TextBox.GetText());
 			CloseIfOpen();

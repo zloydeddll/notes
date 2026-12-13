@@ -304,8 +304,13 @@ class Notes_Server
 		if (!created)
 			created = EntityAI.Cast(GetGame().CreateObjectEx("Notes_Paper", player.GetPosition(), ECE_PLACE_ON_SURFACE));
 		Notes_Paper paper = Notes_Paper.Cast(created);
-		if (paper)
-			paper.Notes_CopyFrom(note);
+		if (!paper)
+		{
+			note.m_NotesTaken = false;
+			TellPlayer(player, "Не удалось снять записку. Попробуйте ещё раз.");
+			return;
+		}
+		paper.Notes_CopyFrom(note);
 		note.Delete();
 	}
 

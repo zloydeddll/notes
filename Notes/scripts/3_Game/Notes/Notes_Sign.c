@@ -33,13 +33,31 @@ class Notes_Sign
 		int len = strokes.Length();
 		if (len < 4 || len > MAX_BYTES)
 			return false;
-		for (int i = 0; i < len; i++)
+		int points = 0;
+		bool hasLine = false;
+		string firstPoint;
+		for (int i = 0; i < len;)
 		{
 			string c = strokes.Substring(i, 1);
-			if (c != "|" && Value(c) < 0)
+			if (c == "|")
+			{
+				if (points == 0)
+					return false;
+				points = 0;
+				i++;
+				continue;
+			}
+			if (i + 1 >= len || Value(c) < 0 || Value(strokes.Substring(i + 1, 1)) < 0)
 				return false;
+			string point = strokes.Substring(i, 2);
+			if (points == 0)
+				firstPoint = point;
+			else if (point != firstPoint)
+				hasLine = true;
+			points++;
+			i += 2;
 		}
-		return true;
+		return points > 0 && hasLine;
 	}
 
 	// the strokes as lists of points 0..1 (x, y, x, y, ...)

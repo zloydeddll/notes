@@ -432,6 +432,58 @@ FrameWidgetClass Notes_Root {
    }
    }
   }
+  ButtonWidgetClass previous_page {
+   position 0.35 0
+   size 0.14 1
+   hexactpos 0
+   vexactpos 0
+   hexactsize 0
+   vexactsize 0
+   style Default
+   {
+   TextWidgetClass previous_page_label {
+    ignorepointer 1
+    position 0 0
+    size 1 1
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    text "<"
+    font "gui/fonts/sdf_MetronBook24"
+    "exact text" 1
+    "exact text size" 15
+    "text halign" center
+    "text valign" center
+   }
+   }
+  }
+  ButtonWidgetClass next_page {
+   position 0.51 0
+   size 0.14 1
+   hexactpos 0
+   vexactpos 0
+   hexactsize 0
+   vexactsize 0
+   style Default
+   {
+   TextWidgetClass next_page_label {
+    ignorepointer 1
+    position 0 0
+    size 1 1
+    hexactpos 0
+    vexactpos 0
+    hexactsize 0
+    vexactsize 0
+    text ">"
+    font "gui/fonts/sdf_MetronBook24"
+    "exact text" 1
+    "exact text size" 15
+    "text halign" center
+    "text valign" center
+   }
+   }
+  }
   ButtonWidgetClass close {
    position 0.7 0
    size 0.3 1
